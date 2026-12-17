@@ -1,0 +1,2105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Attend — ambient clinical note review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#14171A; --muted:#555C64; --faint:#5F666E;
+  --line:#E3E4E1; --line-soft:#EFEFEC;
+  --ground:#F4F4F2; --paper:#FFFFFF;
+  --action:#1E47C7; --action-dark:#15359A; --action-tint:#F2F5FF;
+  --warn:#8A3D08; --warn-tint:#FEF3C7; --warn-line:#C98A2E;
+  --risk:#A81F15; --risk-tint:#FEF3F2; --risk-line:#D92D20;
+  --good:#14532D; --good-tint:#F0FDF4; --good-line:#86C9A0;
+  --night:#0F1115; --night-2:#161A21; --night-line:#262B34; --night-ink:#F4F4F2; --night-muted:#9BA3AE;
+  --r:10px; --r-sm:7px; --r-lg:14px;
+  --pad:20px;
+  --shadow:0 1px 2px rgba(20,23,26,.05), 0 8px 24px rgba(20,23,26,.06);
+  /* elevation tokens — restrained; surfaces rest almost flat and lift on interaction */
+  --e-rest:0 1px 2px rgba(20,23,26,.04);
+  --e-raise:0 2px 4px rgba(20,23,26,.05), 0 6px 16px rgba(20,23,26,.07);
+  --e-pop:0 12px 40px rgba(20,23,26,.18);
+  /* motion tokens */
+  --ease:cubic-bezier(.2,.6,.2,1); --dur:.14s;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--ground);color:var(--ink);
+  -webkit-font-smoothing:antialiased;font-size:15px;line-height:1.5}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--action);text-decoration:none}
+p a,li a,.legal a,.auth-foot a,.doc a{text-decoration:underline;text-underline-offset:2px}
+a:hover{color:var(--action-dark);text-decoration:underline}
+h1,h2,h3,h4,p,ul,ol{margin:0}
+ul{padding-left:18px}
+:focus-visible{outline:3px solid var(--action);outline-offset:2px;border-radius:4px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:-9999px;top:0;z-index:200;background:var(--ink);color:#fff;padding:12px 18px;
+  border-radius:0 0 var(--r-sm) 0;font-weight:600;font-size:14px}
+.skip:focus{left:0;text-decoration:none;color:#fff}
+
+.screen{display:none;min-height:100dvh;flex-direction:column}
+.screen.is-on{display:flex}
+.screen.night{background:var(--night);color:var(--night-ink)}
+
+/* logo */
+.logo{display:inline-flex;align-items:center;gap:9px;flex-shrink:0}
+.logo svg{display:block;flex-shrink:0}
+.logo .wd{font-size:17px;font-weight:600;letter-spacing:-.35px}
+.logo.sm .wd{font-size:15px}
+.logo.lg .wd{font-size:24px;letter-spacing:-.6px}
+
+/* auth */
+.auth{flex-grow:1;display:flex;align-items:center;justify-content:center;padding:28px 18px}
+.auth-card{width:100%;max-width:400px}
+.auth h1{font-size:25px;font-weight:600;letter-spacing:-.4px;margin-bottom:7px}
+.auth .sub{color:var(--muted);font-size:14px;margin-bottom:24px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:13px;font-weight:500;margin-bottom:6px}
+.input{width:100%;padding:13px 14px;border:1px solid #B9BDB8;border-radius:var(--r-sm);background:var(--paper);font-size:15px}
+.input:focus-visible{outline:3px solid var(--action);outline-offset:1px;border-color:var(--action)}
+.code-row{display:flex;gap:8px}
+.code-row .input{text-align:center;font-size:21px;font-weight:600;padding:14px 0}
+.legal{font-size:12.5px;color:var(--muted);margin-top:16px;line-height:1.55}
+.auth-foot{text-align:center;font-size:13.5px;color:var(--muted);padding:0 18px 28px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;
+  border-radius:var(--r-sm);border:1px solid #B9BDB8;font-size:14.5px;font-weight:600;cursor:pointer;
+  background:var(--paper);color:var(--ink);transition:background .12s,border-color .12s;text-decoration:none}
+.btn:hover{background:#FAFAF8;text-decoration:none}
+.btn.primary{background:var(--action);border-color:var(--action);color:#fff}
+.btn.primary:hover{background:var(--action-dark);border-color:var(--action-dark);color:#fff}
+.btn.danger{background:var(--risk);border-color:var(--risk);color:#fff}
+.btn.danger:hover{background:#8A1810;border-color:#8A1810;color:#fff}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--muted);font-weight:500}
+.btn.ghost:hover{background:rgba(20,23,26,.06)}
+.btn.block{width:100%}
+.btn.sm{min-height:44px;padding:0 14px;font-size:13px}
+.btn[disabled]{background:#EDEDEA;border-color:#D3D5D1;color:#767C83;cursor:not-allowed}
+.btn[disabled]:hover{background:#EDEDEA}
+.btn.night-solid{background:var(--night-ink);border-color:var(--night-ink);color:var(--night)}
+.btn.night-ghost{background:transparent;border-color:#3C424D;color:#D7DBE2}
+.btn.night-ghost:hover{background:#161A21;color:#fff}
+
+/* shell */
+.bar{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:40}
+.bar-in{display:flex;align-items:center;gap:12px;padding:11px var(--pad);min-height:60px;max-width:1280px;margin:0 auto}
+.bar .spacer{flex-grow:1}
+.crumb{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;color:var(--action);
+  background:none;border:none;cursor:pointer;padding:9px 10px;margin-left:-10px;border-radius:6px;min-height:44px}
+.crumb:hover{background:var(--action-tint)}
+.who{font-size:13px;color:var(--muted);display:none}
+.avatar{width:44px;height:44px;min-width:44px;border-radius:22px;background:#E3E8F8;color:#17388F;
+  display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700;
+  border:1px solid #C3CCEC;cursor:pointer}
+.avatar:hover{background:#D5DCF4}
+.menu-wrap{position:relative}
+.menu{position:absolute;right:0;top:calc(100% + 8px);width:250px;background:var(--paper);border:1px solid var(--line);
+  border-radius:var(--r);box-shadow:var(--shadow);padding:6px;display:none;z-index:60}
+.menu.is-on{display:block}
+.menu .mhead{padding:10px 11px 9px;border-bottom:1px solid var(--line-soft);margin-bottom:5px}
+.menu .mname{font-size:13.5px;font-weight:600}
+.menu .mmail{font-size:12px;color:var(--muted);margin-top:2px;word-break:break-all}
+.menu button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:none;border:none;
+  padding:11px;border-radius:var(--r-sm);font-size:13.5px;cursor:pointer;min-height:44px}
+.menu button:hover{background:var(--ground)}
+.menu button.out{color:var(--risk);font-weight:600}
+.menu button.out:hover{background:var(--risk-tint)}
+.menu .msep{height:1px;background:var(--line-soft);margin:5px 0}
+
+.wrap{flex-grow:1;padding:var(--pad);max-width:1280px;width:100%;margin:0 auto}
+.narrow{max-width:660px;margin:0 auto;width:100%}
+.page-head{margin-bottom:18px}
+.page-head h1{font-size:22px;font-weight:600;letter-spacing:-.3px;margin-bottom:5px}
+.page-head p{font-size:14px;color:var(--muted);line-height:1.55}
+
+/* ---- dashboard ---- */
+.dash-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.dash-head h1{font-size:24px;font-weight:600;letter-spacing:-.4px;margin-bottom:4px}
+.dash-sub{font-size:14px;color:var(--muted);line-height:1.5;max-width:46ch}
+.dash-sub strong{font-weight:600;color:var(--ink)}
+.new-btn{flex-shrink:0;box-shadow:0 1px 2px rgba(20,23,26,.08),0 6px 16px rgba(30,71,199,.22)}
+
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.tile{display:flex;align-items:center;gap:14px;background:var(--paper);border:1px solid var(--line);
+  border-radius:var(--r-lg);padding:16px 18px;cursor:pointer;text-align:left;font:inherit;min-height:74px;box-shadow:var(--e-rest);
+  transition:border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease),transform .06s;position:relative;overflow:hidden}
+.tile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px}
+.tile.t-risk::before{background:var(--risk-line)}
+.tile.t-warn::before{background:var(--warn-line)}
+.tile.t-good::before{background:var(--good-line)}
+.tile.t-flat::before{background:#B9BDB8}
+.tile:hover{border-color:#A9ADA8;box-shadow:var(--e-raise);transform:translateY(-1px)}
+.tile:active{transform:translateY(1px)}
+.tile[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.tile-n{font-size:30px;font-weight:700;letter-spacing:-1px;font-variant-numeric:tabular-nums;line-height:1;min-width:30px}
+.tile.t-risk .tile-n{color:var(--risk)}
+.tile.t-warn .tile-n{color:var(--warn)}
+.tile.t-good .tile-n{color:var(--good)}
+.tile.t-flat .tile-n{color:var(--muted)}
+.tile-l{font-size:14px;font-weight:600;line-height:1.3;display:flex;flex-direction:column}
+.tile-s{font-size:12px;font-weight:400;color:var(--muted);margin-top:2px}
+.tile.is-empty{opacity:.55}
+
+.dash-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+.meter{display:flex;align-items:center;gap:13px}
+.meter .track{flex-grow:1;min-width:120px;height:8px;border-radius:5px;background:#E6E7E3;overflow:hidden}
+.meter .fill{display:block;height:100%;background:var(--good);border-radius:5px;transition:width .3s}
+.meter .cap{font-size:12.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.reset-chip{font-size:13px;font-weight:500;padding:0 15px;height:40px;border-radius:999px;border:1px solid #B9BDB8;
+  background:var(--paper);cursor:pointer;display:inline-flex;align-items:center;white-space:nowrap}
+.reset-chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+
+/* ---- product tour ---- */
+.tour-mask{position:fixed;inset:0;z-index:150;display:none}
+.tour-mask.is-on{display:block}
+.tour-hole{position:absolute;border-radius:12px;box-shadow:0 0 0 4px rgba(30,71,199,.9),0 0 0 9999px rgba(15,17,21,.62);
+  transition:all .25s ease;pointer-events:none}
+.tour-pop{position:absolute;z-index:151;width:min(320px,calc(100vw - 32px));background:var(--paper);
+  border-radius:var(--r);box-shadow:0 12px 40px rgba(20,23,26,.3);padding:18px 19px}
+.tour-pop h3{font-size:16px;font-weight:600;margin-bottom:6px}
+.tour-pop p{font-size:13.5px;line-height:1.6;color:var(--muted)}
+.tour-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px}
+.tour-dots{display:flex;gap:6px}
+.tour-dots i{width:7px;height:7px;border-radius:4px;background:#D3D5D1;display:block}
+.tour-dots i.on{background:var(--action);width:18px}
+.tour-acts{display:flex;align-items:center;gap:8px}
+.tour-skip{background:none;border:none;color:var(--muted);font-size:13px;font-weight:500;cursor:pointer;padding:8px;min-height:40px}
+.tour-skip:hover{color:var(--ink)}
+.tour-next{background:var(--action);color:#fff;border:none;border-radius:var(--r-sm);font-size:13.5px;font-weight:600;
+  cursor:pointer;padding:0 16px;min-height:40px}
+.tour-next:hover{background:var(--action-dark)}
+
+.group{margin-bottom:26px}
+.group-head{display:flex;align-items:flex-start;gap:11px;margin-bottom:11px}
+.group-icon{width:26px;height:26px;min-width:26px;border-radius:13px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.group-icon.risk{background:var(--risk-tint);border:1px solid var(--risk-line)}
+.group-icon.warn{background:var(--warn-tint);border:1px solid var(--warn-line)}
+.group-icon.good{background:var(--good-tint);border:1px solid var(--good-line)}
+.group-icon.flat{background:var(--ground);border:1px solid var(--line)}
+.group h2{font-size:16px;font-weight:600;margin-bottom:2px}
+.group .gsub{font-size:13px;color:var(--muted);line-height:1.5}
+.q-list{display:flex;flex-direction:column;gap:9px}
+.q-row{display:grid;grid-template-columns:1fr;gap:10px;background:var(--paper);border:1px solid var(--line);
+  border-radius:var(--r-lg);padding:16px 18px;text-align:left;cursor:pointer;width:100%;font:inherit;min-height:60px;
+  box-shadow:var(--e-rest);transition:border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease),transform .06s}
+.q-row:hover{border-color:#A9ADA8;box-shadow:var(--e-raise);transform:translateY(-1px)}
+.q-row:active{transform:translateY(0)}
+.q-row.lv-risk{border-left:5px solid var(--risk-line)}
+.q-row.lv-warn{border-left:5px solid var(--warn-line)}
+.q-row.lv-good{border-left:5px solid var(--good-line)}
+.q-row.lv-done{background:#FAFAF9;border-color:#EAEBE8}
+.q-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.q-name{font-size:15.5px;font-weight:600}
+.q-meta{font-size:13px;color:var(--muted)}
+.q-bot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.q-go{font-size:13.5px;font-weight:600;color:var(--action);margin-left:auto;white-space:nowrap}
+.q-row.lv-risk .q-go{color:var(--risk)}
+.empty{background:var(--paper);border:1px dashed #B9BDB8;border-radius:var(--r);padding:20px;text-align:center;
+  font-size:14px;color:var(--muted)}
+
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:4px 9px;border-radius:5px;white-space:nowrap}
+.tag.risk{color:var(--risk);background:var(--risk-tint);border:1px solid #F3BDB8}
+.tag.warn{color:var(--warn);background:var(--warn-tint);border:1px solid #E2BC72}
+.tag.good{color:var(--good);background:var(--good-tint);border:1px solid var(--good-line)}
+.tag.flat{color:var(--muted);background:var(--ground);border:1px solid var(--line)}
+
+/* consent */
+.consent-box{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:22px}
+.consent-box h2{font-size:18px;font-weight:600;margin-bottom:5px}
+.consent-list{list-style:none;padding:0;margin:18px 0 0;display:flex;flex-direction:column;gap:12px}
+.consent-list li{display:flex;gap:12px;font-size:14.5px;line-height:1.55}
+.tick{width:20px;height:20px;min-width:20px;border-radius:10px;background:var(--good-tint);
+  border:1px solid var(--good-line);display:flex;align-items:center;justify-content:center;margin-top:1px}
+.checkline{display:flex;gap:12px;align-items:flex-start;padding:15px;border:1px solid #B9BDB8;
+  border-radius:var(--r-sm);margin-top:18px;cursor:pointer;background:var(--paper);min-height:56px}
+.checkline input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--action);flex-shrink:0;cursor:pointer}
+.checkline span{font-size:14px;line-height:1.55}
+
+/* record */
+.rec{flex-grow:1;display:flex;flex-direction:column;padding:26px var(--pad) 24px;max-width:520px;margin:0 auto;width:100%}
+.rec-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.rec-top h1{font-size:18px;font-weight:600}
+.rec-top .sub{font-size:13px;color:var(--night-muted);margin-top:3px}
+.icon-btn{width:46px;height:46px;min-width:46px;border-radius:23px;background:var(--night-2);
+  border:1px solid var(--night-line);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.icon-btn:hover{background:#1C2129}
+.rec-mid{margin:auto 0;display:flex;flex-direction:column;align-items:center;gap:17px;padding:28px 0}
+.live{display:flex;align-items:center;gap:9px}
+.dot{width:10px;height:10px;border-radius:5px;background:#4ADE80;animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.live span{font-size:12px;font-weight:700;letter-spacing:1.4px;color:var(--night-muted)}
+.clock{font-size:60px;font-weight:300;letter-spacing:-2px;font-variant-numeric:tabular-nums;line-height:1}
+.pill{display:flex;align-items:center;gap:8px;background:var(--night-2);border:1px solid var(--night-line);
+  border-radius:999px;padding:9px 16px;font-size:13px;color:#D7DBE2}
+.rec-note{max-width:270px;text-align:center;font-size:13px;line-height:1.6;color:var(--night-muted)}
+.marks{margin-bottom:20px}
+.marks h2{font-size:11px;font-weight:700;letter-spacing:1px;color:var(--night-muted);margin-bottom:9px}
+.mark{display:flex;align-items:center;gap:11px;background:var(--night-2);border:1px solid var(--night-line);
+  border-radius:var(--r-sm);padding:12px 13px;font-size:13.5px;color:#D7DBE2;margin-bottom:7px}
+.mark b{color:#9DB2FF;font-size:12.5px;font-variant-numeric:tabular-nums}
+.rec-acts{display:flex;flex-direction:column;gap:10px}
+.rec-acts .btn{min-height:54px;font-size:15px}
+
+/* review */
+.review-grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+.note{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:22px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:16px;
+  padding-bottom:14px;border-bottom:1px solid var(--line-soft)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.sec{margin-bottom:18px}
+.sec h3{font-size:11px;font-weight:700;letter-spacing:1px;color:var(--faint);margin-bottom:7px}
+.sec p,.sec li{font-size:15px;line-height:1.72}
+.sec li{margin-bottom:5px}
+.inferred{border-bottom:2px dotted #7A8189}
+.mk{display:inline;border-radius:5px;padding:1px 6px;font-weight:500;text-align:left;cursor:pointer;border:1px solid;
+  background:none;font-size:inherit;font-family:inherit;line-height:inherit;
+  -webkit-box-decoration-break:clone;box-decoration-break:clone}
+.mk.warn{background:var(--warn-tint);border-color:var(--warn-line);color:var(--warn)}
+.mk.risk{background:var(--risk-tint);border-color:var(--risk-line);color:var(--risk);font-weight:600}
+.mk.done{background:var(--good-tint);border-color:var(--good-line);color:var(--good);cursor:default}
+.mk.inf{background:none;border:none;border-bottom:2px dotted #7A8189;border-radius:0;padding:0;color:inherit;font-weight:inherit}
+.mk em{font-style:normal;font-size:.78em;margin-left:5px;white-space:nowrap}
+.note-foot{margin-top:18px;padding-top:14px;border-top:1px solid var(--line-soft);font-size:12.5px;color:var(--faint)}
+
+.rail{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:17px;
+  display:flex;flex-direction:column;gap:11px}
+.rail-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rail-head h2{font-size:15.5px;font-weight:600}
+.flag{border:1px solid var(--line);border-radius:var(--r-sm);padding:13px 14px;background:var(--paper)}
+.flag.risk{border-color:var(--risk-line);background:#FFFBFA;border-left-width:5px}
+.flag.gone{border-color:var(--good-line);background:var(--good-tint)}
+.flag .fk{font-size:11px;font-weight:700;letter-spacing:.6px;margin-bottom:6px;color:var(--warn);
+  display:flex;align-items:center;gap:6px}
+.flag.risk .fk{color:var(--risk)}
+.flag.gone .fk{color:var(--good)}
+.flag p{font-size:13.5px;line-height:1.55;margin-bottom:11px}
+.dashed{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px dashed #B9BDB8;
+  border-radius:var(--r-sm);padding:13px 14px;background:none;cursor:pointer;width:100%;font:inherit;
+  text-align:left;min-height:48px}
+.dashed:hover{background:var(--ground)}
+.dashed .lbl{font-size:13.5px;font-weight:500;color:var(--muted)}
+.dashed .go{font-size:13px;font-weight:600;color:var(--action)}
+.signblock{margin-top:4px;padding-top:14px;border-top:1px solid var(--line-soft)}
+.signhint{font-size:12.5px;margin-top:9px;text-align:center;line-height:1.5}
+.signhint.block{color:var(--risk)}
+.signhint.ok{color:var(--good)}
+.signhint.soft{color:var(--muted)}
+
+/* check item */
+.check-grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+.ev{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin-bottom:14px}
+.ev-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.k{font-size:11px;font-weight:700;letter-spacing:1px;color:var(--faint)}
+.wave{display:flex;align-items:center;gap:2px;height:48px;margin-bottom:16px;overflow:hidden}
+.wave i{display:block;width:3px;min-width:3px;border-radius:2px;background:#C7C9C5}
+.wave i.hot{background:var(--risk-line)}
+.said{font-size:15.5px;line-height:1.8}
+.said .sp{font-size:11px;font-weight:700;color:var(--faint);margin-right:7px}
+.said .gap{background:var(--risk-tint);border-bottom:2px solid var(--risk-line);padding:1px 5px;font-weight:600;letter-spacing:2px}
+.pick{display:flex;align-items:center;gap:13px;border:1px solid #B9BDB8;border-radius:var(--r-sm);padding:15px 16px;
+  cursor:pointer;background:var(--paper);margin-bottom:10px;min-height:58px}
+.pick:hover{background:#FAFAF8}
+.pick input{width:20px;height:20px;accent-color:var(--action);cursor:pointer;flex-shrink:0;margin:0}
+.pick .big{font-size:15.5px;font-weight:600}
+.pick .why{font-size:12.5px;color:var(--muted);margin-left:auto;text-align:right}
+.pick:has(input:checked){border-color:var(--action);border-width:2px;background:var(--action-tint);padding:14px 15px}
+.warnbox{display:flex;gap:10px;background:#FFFBFA;border:1px solid #F3BDB8;border-radius:var(--r-sm);padding:13px 15px;margin:14px 0}
+.warnbox p{font-size:12.5px;line-height:1.55;color:var(--risk)}
+
+/* unused */
+.ul-card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:17px 19px;margin-bottom:10px}
+.ul-card.hot{border-left:5px solid var(--warn-line)}
+.ul-meta{display:flex;align-items:center;gap:10px;margin-bottom:9px;flex-wrap:wrap}
+.ul-meta .t{font-size:12px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.ul-meta .s{font-size:11px;font-weight:700;letter-spacing:.6px;color:var(--faint)}
+.ul-q{font-size:15.5px;line-height:1.55;margin-bottom:10px}
+.ul-why{font-size:13px;line-height:1.55;color:var(--muted);margin-bottom:13px}
+.ul-why b{color:var(--ink);font-weight:600}
+.ul-acts{display:flex;gap:8px;flex-wrap:wrap}
+
+/* done */
+.done{flex-grow:1;display:flex;align-items:center;justify-content:center;padding:30px 18px}
+.done-in{max-width:460px;width:100%;text-align:center}
+.seal{width:64px;height:64px;border-radius:32px;background:var(--good-tint);border:1px solid var(--good-line);
+  display:flex;align-items:center;justify-content:center;margin:0 auto 20px}
+.done h1{font-size:24px;font-weight:600;letter-spacing:-.4px;margin-bottom:8px}
+.done p{font-size:15px;color:var(--muted);line-height:1.6;margin-bottom:22px}
+.receipt{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:15px 17px;text-align:left;margin-bottom:20px}
+.receipt .rr{display:flex;justify-content:space-between;gap:14px;font-size:13.5px;padding:9px 0}
+.receipt .rr + .rr{border-top:1px solid var(--line-soft)}
+.receipt .rr span:first-child{color:var(--muted)}
+.receipt .rr span:last-child{font-weight:500;text-align:right}
+.done-acts{display:flex;flex-direction:column;gap:9px}
+
+/* settings + about */
+.set-sec{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin-bottom:14px}
+.set-sec h2{font-size:16px;font-weight:600;margin-bottom:3px}
+.set-sec .sd{font-size:13.5px;color:var(--muted);margin-bottom:15px;line-height:1.55}
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;
+  border-top:1px solid var(--line-soft);min-height:58px}
+.row:first-of-type{border-top:none}
+.row .rl{font-size:14.5px;font-weight:500}
+.row .rs{font-size:13px;color:var(--muted);margin-top:2px;line-height:1.5}
+.sw{width:50px;height:44px;min-width:50px;background:none;border:none;padding:0;cursor:pointer;
+  display:flex;align-items:center}
+.sw .tr{display:block;width:50px;height:29px;border-radius:15px;background:var(--action);
+  border:1px solid var(--action);transition:background .15s;position:relative}
+.sw[aria-checked="false"] .tr{background:#8D949C;border-color:#8D949C}
+.sw i{position:absolute;top:3px;left:24px;width:21px;height:21px;border-radius:11px;background:#fff;transition:left .15s;display:block}
+.sw[aria-checked="false"] i{left:3px}
+.sw[disabled] .tr{background:#B6BBC1;border-color:#B6BBC1;cursor:not-allowed}
+
+.doc h2{font-size:19px;font-weight:600;margin:0 0 8px}
+.doc h3{font-size:15px;font-weight:600;margin:18px 0 6px}
+.doc p{font-size:14.5px;line-height:1.7;color:var(--ink);margin-bottom:11px}
+.doc ul{margin:0 0 12px;padding-left:20px}
+.doc li{font-size:14.5px;line-height:1.7;margin-bottom:5px}
+.doc .lead{font-size:16px;line-height:1.65}
+.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+.steps li{display:flex;gap:13px;padding:13px 0;border-top:1px solid var(--line-soft);margin:0}
+.steps li:first-child{border-top:none}
+.steps .n{width:26px;height:26px;min-width:26px;border-radius:13px;background:var(--ink);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700;margin-top:2px}
+.steps .sb{font-size:14.5px;line-height:1.6}
+.steps .sb b{font-weight:600;display:block;margin-bottom:1px}
+.tbl{width:100%;border-collapse:collapse;margin-bottom:12px}
+.tbl th,.tbl td{text-align:left;font-size:13.5px;padding:10px 12px;border-bottom:1px solid var(--line-soft);
+  vertical-align:top;line-height:1.55}
+.tbl th{font-weight:600;background:var(--ground);border-bottom:1px solid var(--line)}
+.tbl caption{text-align:left;font-size:13px;color:var(--muted);padding-bottom:8px}
+
+/* map */
+.map-btn{position:fixed;right:16px;bottom:16px;z-index:90;background:var(--ink);color:#fff;border:1px solid var(--ink);
+  border-radius:24px;padding:0;width:48px;height:48px;min-height:48px;cursor:pointer;opacity:.55;
+  box-shadow:0 6px 20px rgba(20,23,26,.22);display:flex;align-items:center;justify-content:center;gap:8px}
+.map-btn:hover,.map-btn:focus-visible,.map-btn[aria-expanded="true"]{background:#000;opacity:1}
+.map-btn .mlbl{display:none}
+.map{position:fixed;right:16px;bottom:74px;width:290px;z-index:91;background:var(--paper);border:1px solid var(--line);
+  border-radius:var(--r);box-shadow:var(--shadow);padding:8px;display:none;max-height:min(62dvh,470px);overflow-y:auto}
+.map.is-on{display:block}
+.map .mt{font-size:11px;font-weight:700;letter-spacing:1px;color:var(--faint);padding:8px 10px 7px}
+.map button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:none;
+  padding:10px;border-radius:var(--r-sm);font-size:13.5px;cursor:pointer;min-height:44px}
+.map button:hover{background:var(--ground)}
+.map button[aria-current="true"]{background:var(--action-tint);color:var(--action-dark);font-weight:600}
+.map .n{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;min-width:16px}
+
+/* capture choice + inputs */
+.cap-grid{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:18px}
+.cap-opt{display:flex;gap:14px;align-items:flex-start;background:var(--paper);border:1px solid var(--line);
+  border-radius:var(--r);padding:18px;cursor:pointer;text-align:left;width:100%;font:inherit;min-height:84px}
+.cap-opt:hover{border-color:#A9ADA8;background:#FDFDFC}
+.cap-opt[aria-pressed="true"]{border-color:var(--action);border-width:2px;background:var(--action-tint);padding:17px}
+.cap-ico{width:42px;height:42px;min-width:42px;border-radius:21px;background:var(--ground);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center}
+.cap-opt[aria-pressed="true"] .cap-ico{background:#fff;border-color:#C3CCEC}
+.cap-opt h3{font-size:15px;font-weight:600;margin-bottom:3px}
+.cap-opt p{font-size:13px;color:var(--muted);line-height:1.5}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin-bottom:16px}
+.panel h3{font-size:15px;font-weight:600;margin-bottom:5px}
+.panel .pd{font-size:13.5px;color:var(--muted);line-height:1.55;margin-bottom:16px}
+.drop{border:2px dashed #B9BDB8;border-radius:var(--r);padding:26px 20px;text-align:center;background:var(--ground)}
+.drop.over{border-color:var(--action);background:var(--action-tint)}
+.ta{width:100%;min-height:190px;padding:14px;border:1px solid #B9BDB8;border-radius:var(--r-sm);
+  background:var(--paper);font-size:15px;line-height:1.65;resize:vertical;font-family:inherit}
+.ta:focus-visible{outline:3px solid var(--action);outline-offset:1px;border-color:var(--action)}
+.filechip{display:flex;align-items:center;gap:12px;background:var(--ground);border:1px solid var(--line);
+  border-radius:var(--r-sm);padding:12px 14px;margin-top:14px}
+.filechip .fn{font-size:13.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.filechip .fs{font-size:12.5px;color:var(--muted);margin-left:auto;white-space:nowrap}
+.livebox{background:var(--night-2);border:1px solid var(--night-line);border-radius:var(--r-sm);padding:14px;
+  max-height:132px;overflow-y:auto;font-size:13.5px;line-height:1.6;color:#D7DBE2;text-align:left;
+  margin-bottom:16px;width:100%;box-sizing:border-box}
+.livebox .interim{color:var(--night-muted)}
+.src{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;
+  border-radius:5px;background:var(--ground);border:1px solid var(--line);color:var(--muted)}
+.quoted{display:block;background:var(--ground);border-left:3px solid #B9BDB8;padding:13px 15px;
+  border-radius:0 6px 6px 0;font-size:14.5px;line-height:1.7;margin-bottom:4px;white-space:pre-wrap}
+.nobox{display:flex;gap:11px;background:var(--ground);border:1px solid var(--line);border-radius:var(--r-sm);
+  padding:13px 15px;margin-bottom:14px}
+.nobox p{font-size:12.5px;line-height:1.55;color:var(--muted)}
+@media (min-width:600px){
+  :root{--pad:26px}
+  .done-acts{flex-direction:row;justify-content:center}
+  .done-acts .btn{flex:1}
+  .q-row{grid-template-columns:1fr auto;align-items:center}
+  .q-bot{justify-content:flex-end}
+}
+@media (min-width:900px){
+  :root{--pad:30px}
+  .who{display:block}
+  .note{padding:28px 30px}
+}
+@media (min-width:1040px){
+  .review-grid{grid-template-columns:minmax(0,1fr) 372px}
+  .review-grid .rail{position:sticky;top:78px}
+  .check-grid{grid-template-columns:minmax(0,1fr) 400px}
+}
+@media (max-width:1039px){
+  .review-grid .rail{order:-1}
+}
+@media (max-width:599px){
+  .map{left:12px;right:12px;width:auto}
+  .wrap,.auth,.done,.rec{padding-bottom:84px}
+  .dash-head .new-btn{width:100%;order:3}
+  .dash-head{flex-direction:column;gap:12px}
+}
+@media (min-width:640px){
+  .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to the main content</a>
+<div class="sr" role="status" aria-live="polite" id="announce"></div>
+
+<!-- ========== 1. SIGN IN ========== -->
+<section class="screen is-on" id="s-signin" aria-label="Sign in">
+  <div class="auth">
+    <div class="auth-card">
+      <div style="margin-bottom:28px">
+        <span class="logo lg">
+          <svg width="36" height="36" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 0H23A9 9 0 0 1 32 9V29A3 3 0 0 1 29 32H9A9 9 0 0 1 0 23V9A9 9 0 0 1 9 0Z" fill="#14171A"/><path d="M8.6 16.9L13.3 21.6L23.6 10.4" fill="none" stroke="#FFFFFF" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="wd">Attend</span>
+        </span>
+      </div>
+      <h1>Sign in</h1>
+      <p class="sub">Clinical documentation that you verify before it counts.</p>
+      <form onsubmit="go('s-verify');return false">
+        <div class="field">
+          <label for="f-mail">Work email</label>
+          <input class="input" id="f-mail" type="email" value="a.menon@northgateclinic.in" autocomplete="username">
+        </div>
+        <div class="field">
+          <label for="f-pass">Password</label>
+          <input class="input" id="f-pass" type="password" value="passwordfield" autocomplete="current-password">
+        </div>
+        <button class="btn primary block" type="submit" style="margin-top:6px">Continue</button>
+      </form>
+      <p class="legal">Attend is used in a room with a patient present. Signing in confirms you will obtain consent before recording any consultation.</p>
+    </div>
+  </div>
+  <p class="auth-foot">Trouble signing in? <a href="#" onclick="return false">Contact your clinic administrator</a></p>
+</section>
+
+<!-- ========== 2. VERIFY ========== -->
+<section class="screen" id="s-verify" aria-label="Verify your identity">
+  <div class="auth">
+    <div class="auth-card">
+      <div style="margin-bottom:28px">
+        <span class="logo">
+          <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 0H23A9 9 0 0 1 32 9V29A3 3 0 0 1 29 32H9A9 9 0 0 1 0 23V9A9 9 0 0 1 9 0Z" fill="#14171A"/><path d="M8.6 16.9L13.3 21.6L23.6 10.4" fill="none" stroke="#FFFFFF" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="wd">Attend</span>
+        </span>
+      </div>
+      <h1>Check your phone</h1>
+      <p class="sub">We sent a six-digit code to the number ending 4417.</p>
+      <form onsubmit="go('s-setup');return false">
+        <fieldset style="border:none;padding:0;margin:0">
+          <legend class="sr">Six-digit verification code</legend>
+          <div class="code-row" id="code-row">
+            <input class="input" aria-label="Digit 1" inputmode="numeric" maxlength="1" value="4">
+            <input class="input" aria-label="Digit 2" inputmode="numeric" maxlength="1" value="0">
+            <input class="input" aria-label="Digit 3" inputmode="numeric" maxlength="1" value="2">
+            <input class="input" aria-label="Digit 4" inputmode="numeric" maxlength="1" value="9">
+            <input class="input" aria-label="Digit 5" inputmode="numeric" maxlength="1" value="1">
+            <input class="input" aria-label="Digit 6" inputmode="numeric" maxlength="1" value="6">
+          </div>
+        </fieldset>
+        <p class="legal" style="margin-top:12px">Didn't get it? <a href="#" onclick="return false">Send again</a></p>
+        <button class="btn primary block" type="submit" style="margin-top:16px">Verify</button>
+        <button class="btn ghost block" type="button" onclick="go('s-signin')" style="margin-top:8px">Back</button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 3. SETUP ========== -->
+<section class="screen" id="s-setup" aria-label="Set up your notes">
+  <div class="auth">
+    <div class="auth-card" style="max-width:540px">
+      <h1>Set up your notes</h1>
+      <p class="sub">You can change any of this later in Settings.</p>
+      <div class="field">
+        <label for="f-spec">Specialty</label>
+        <select class="input" id="f-spec">
+          <option>General medicine</option><option>Family medicine</option>
+          <option>Paediatrics</option><option>Internal medicine</option><option>Orthopaedics</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-site">Clinic</label>
+        <select class="input" id="f-site">
+          <option>Northgate Clinic — Room 3</option><option>Northgate Clinic — Room 1</option><option>Teleconsult</option>
+        </select>
+      </div>
+      <fieldset style="border:none;padding:0;margin:20px 0 0">
+        <legend style="font-size:13px;font-weight:500;margin-bottom:8px;padding:0">Default note template</legend>
+        <div class="filters" style="margin-bottom:0">
+          <button type="button" class="chip" aria-pressed="true" onclick="pickOne(this)">SOAP</button>
+          <button type="button" class="chip" aria-pressed="false" onclick="pickOne(this)">Problem-oriented</button>
+          <button type="button" class="chip" aria-pressed="false" onclick="pickOne(this)">Narrative</button>
+        </div>
+      </fieldset>
+      <label class="checkline">
+        <input type="checkbox" checked onchange="SET.blockOnSafety=this.checked">
+        <span>Block signing while a safety item is unresolved. Recommended — you can still override with a reason.</span>
+      </label>
+      <button class="btn primary block" style="margin-top:18px" onclick="go('s-queue')">Start using Attend</button>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 4. DASHBOARD ========== -->
+<section class="screen" id="s-queue" aria-label="Your notes">
+  <header class="bar"><div class="bar-in">
+    <span class="logo sm">
+      <svg width="25" height="25" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 0H23A9 9 0 0 1 32 9V29A3 3 0 0 1 29 32H9A9 9 0 0 1 0 23V9A9 9 0 0 1 9 0Z" fill="#14171A"/><path d="M8.6 16.9L13.3 21.6L23.6 10.4" fill="none" stroke="#FFFFFF" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="wd">Attend</span>
+    </span>
+    <span class="spacer"></span>
+    <span class="who">Dr A. Menon · General medicine</span>
+    <span class="menu-wrap">
+      <button class="avatar" onclick="toggleMenu(event,'m-queue')" aria-label="AM — account menu for Dr Anjali Menon" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">AM</span></button>
+      <div class="menu" id="m-queue">
+        <div class="mhead"><div class="mname">Dr Anjali Menon</div><div class="mmail">a.menon@northgateclinic.in</div></div>
+        <button onclick="startTour()">Take the tour</button>
+        <button onclick="go('s-about')">About Attend</button>
+        <button onclick="go('s-settings')">Settings and templates</button>
+        <button onclick="go('s-brand')">Brand and design system</button>
+        <div class="msep"></div>
+        <button class="out" onclick="go('s-signout')">Sign out</button>
+      </div>
+    </span>
+  </div></header>
+
+  <main class="wrap" id="main">
+    <div class="dash-head">
+      <div>
+        <h1>Your notes</h1>
+        <p id="stand-text" class="dash-sub"></p>
+      </div>
+      <button class="btn primary new-btn" id="new-consult-btn" onclick="startNewConsult()">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        New consultation
+      </button>
+    </div>
+
+    <div class="tiles" role="group" aria-label="Filter notes by what they need">
+      <button class="tile t-risk" aria-pressed="false" onclick="setFilter('blocked',this)">
+        <span class="tile-n" id="ct-blocked">0</span>
+        <span class="tile-l">Blocked<span class="tile-s">safety item</span></span>
+      </button>
+      <button class="tile t-warn" aria-pressed="false" onclick="setFilter('confirm',this)">
+        <span class="tile-n" id="ct-confirm">0</span>
+        <span class="tile-l">To confirm<span class="tile-s">your call</span></span>
+      </button>
+      <button class="tile t-good" aria-pressed="false" onclick="setFilter('clear',this)">
+        <span class="tile-n" id="ct-clear">0</span>
+        <span class="tile-l">Nothing flagged<span class="tile-s">read &amp; sign</span></span>
+      </button>
+      <button class="tile t-flat" aria-pressed="false" onclick="setFilter('signed',this)">
+        <span class="tile-n" id="ct-signed">0</span>
+        <span class="tile-l">Signed today<span class="tile-s">done</span></span>
+      </button>
+    </div>
+
+    <div class="dash-bar">
+      <div class="meter" style="flex-grow:1">
+        <span class="track"><span class="fill" id="meter-fill" style="width:0%"></span></span>
+        <span class="cap" id="meter-cap"></span>
+      </div>
+      <button class="chip reset-chip" id="reset-filter" aria-pressed="true" onclick="setFilter('all',this)">All notes</button>
+    </div>
+
+    <div id="groups"></div>
+    <span class="ct" id="ct-all" hidden>0</span>
+  </main>
+</section>
+
+<!-- ========== 5. CONSENT ========== -->
+<section class="screen" id="s-consent" aria-label="Consent to record">
+  <header class="bar"><div class="bar-in">
+    <button class="crumb" onclick="go('s-queue')">
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M8.5 3L4.5 7l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Back to your notes
+    </button>
+    <span class="spacer"></span>
+    <span class="who">New consultation</span>
+  </div></header>
+  <main class="wrap narrow">
+    <div class="page-head">
+      <h1>Before you record</h1>
+      <p>Read this to the patient. Attend will not open the microphone until you confirm.</p>
+    </div>
+    <div class="consent-box">
+      <h2 id="consent-name">Rhea Shah</h2>
+      <p style="font-size:14px;color:var(--muted)" id="consent-meta">Follow-up consultation · Room 3</p>
+      <ul class="consent-list">
+        <li><span class="tick" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 12 12"><path d="M2 6.3l2.7 2.7L10 3.5" fill="none" stroke="#14532D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        This conversation will be recorded so a note can be written for you.</li>
+        <li><span class="tick" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 12 12"><path d="M2 6.3l2.7 2.7L10 3.5" fill="none" stroke="#14532D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        The doctor reads and signs the note. Nothing is added to your record automatically.</li>
+        <li><span class="tick" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 12 12"><path d="M2 6.3l2.7 2.7L10 3.5" fill="none" stroke="#14532D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        The audio is deleted after 30 days. You can ask to stop at any point.</li>
+        <li><span class="tick" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 12 12"><path d="M2 6.3l2.7 2.7L10 3.5" fill="none" stroke="#14532D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        Declining changes nothing about your care today.</li>
+      </ul>
+      <label class="checkline">
+        <input type="checkbox" id="consent-ok" onchange="document.getElementById('start-rec').disabled=!this.checked">
+        <span>The patient has heard this and agreed to be recorded.</span>
+      </label>
+      <div style="display:flex;flex-direction:column;gap:9px;margin-top:16px">
+        <button class="btn primary block" id="start-rec" disabled onclick="go('s-capture')">Continue</button>
+        <button class="btn ghost block" onclick="writeMyself()">Patient declined — write it myself</button>
+      </div>
+    </div>
+  </main>
+</section>
+
+<!-- ========== 5b. CAPTURE CHOICE ========== -->
+<section class="screen" id="s-capture" aria-label="Choose how to capture the consultation">
+  <header class="bar"><div class="bar-in">
+    <button class="crumb" onclick="go('s-consent')">
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M8.5 3L4.5 7l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Back to consent
+    </button>
+    <span class="spacer"></span>
+    <span class="who" id="cap-who"></span>
+  </div></header>
+  <main class="wrap narrow">
+    <div class="page-head">
+      <h1>How are you capturing this consultation?</h1>
+      <p>The triage is the same whichever you pick. What changes is the evidence Attend can show you when it flags something.</p>
+    </div>
+
+    <div class="cap-grid" role="group" aria-label="Capture method">
+      <button class="cap-opt" aria-pressed="true" onclick="pickCapture('live',this)">
+        <span class="cap-ico" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 20 20" fill="none"><rect x="7" y="2" width="6" height="10" rx="3" stroke="#14171A" stroke-width="1.6"/><path d="M4 9a6 6 0 0 0 12 0M10 15v3" stroke="#14171A" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+        <span><h3>Record now</h3><p>Ambient capture in the room. Full evidence &mdash; every flag can play the moment it came from.</p></span>
+      </button>
+      <button class="cap-opt" aria-pressed="false" onclick="pickCapture('upload',this)">
+        <span class="cap-ico" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 20 20" fill="none"><path d="M10 14V3m0 0L6.2 6.8M10 3l3.8 3.8" stroke="#14171A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 13v2.5A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5V13" stroke="#14171A" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+        <span><h3>Upload a recording</h3><p>From a dictaphone, a phone, or a teleconsult export. Same evidence as recording live.</p></span>
+      </button>
+      <button class="cap-opt" aria-pressed="false" onclick="pickCapture('text',this)">
+        <span class="cap-ico" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 20 20" fill="none"><path d="M3.5 5h13M3.5 10h13M3.5 15h8" stroke="#14171A" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+        <span><h3>Type or paste notes</h3><p>Rough notes you wrote yourself. Attend still structures and triages them &mdash; but with no audio, it cannot check what it misheard.</p></span>
+      </button>
+    </div>
+
+    <div class="panel" id="pane-live">
+      <h3>Record in the room</h3>
+      <p class="pd">Attend will ask your browser for the microphone. The phone can sit face-down &mdash; there is nothing to watch.</p>
+      <button class="btn primary block" onclick="startRecording()">Start recording</button>
+      <p class="signhint soft" id="mic-note" style="display:none"></p>
+    </div>
+
+    <div class="panel" id="pane-upload" style="display:none">
+      <h3>Upload a recording</h3>
+      <p class="pd">An audio file of the consultation. Nothing is uploaded anywhere &mdash; it stays in your browser.</p>
+      <div class="drop" id="drop">
+        <p style="font-size:14px;margin-bottom:12px">Drop an audio file here, or</p>
+        <label class="btn" for="file-in" style="cursor:pointer">Choose a file</label>
+        <input id="file-in" type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.webm" class="sr" onchange="handleFile(this)">
+        <p style="font-size:12.5px;color:var(--muted);margin-top:12px">MP3, WAV, M4A, OGG or WebM</p>
+      </div>
+      <div id="file-chip"></div>
+      <button class="btn primary block" id="up-go" style="margin-top:16px" disabled onclick="draftFrom('upload')">Draft the note</button>
+    </div>
+
+    <div class="panel" id="pane-text" style="display:none">
+      <h3>Type or paste your notes</h3>
+      <p class="pd">However rough. Attend structures them into your template and still flags contradictions and unsupported values.</p>
+      <label class="sr" for="ta">Consultation notes</label>
+      <textarea class="ta" id="ta" oninput="document.getElementById('tx-go').disabled=!this.value.trim()" placeholder="e.g. 34F, dry cough 3 days worse at night, low grade fever 38.2 at home, no SOB, throat mildly red, chest clear. Likely viral URTI. Azithromycin 500 od 3 days, review 5 days..."></textarea>
+      <div class="nobox" style="margin-top:14px">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;margin-top:1px" aria-hidden="true"><circle cx="8" cy="8" r="6.4" stroke="#555C64" stroke-width="1.5"/><path d="M8 4.6v4M8 10.8v.1" stroke="#555C64" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <p>With no audio there is nothing to play back, so Attend will not raise <strong>misheard</strong> flags on this note. It says so rather than pretending it checked.</p>
+      </div>
+      <button class="btn primary block" id="tx-go" style="margin-top:16px" disabled onclick="draftFrom('text')">Draft the note</button>
+    </div>
+  </main>
+</section>
+
+<!-- ========== 6. RECORDING ========== -->
+<section class="screen night" id="s-record" aria-label="Recording the consultation">
+  <div class="rec">
+    <div class="rec-top">
+      <div>
+        <h1 id="rec-name">Rhea Shah</h1>
+        <div class="sub" id="rec-meta">Follow-up · Room 3</div>
+      </div>
+      <button class="icon-btn" id="pause-btn" aria-label="Pause recording" onclick="togglePause()">
+        <svg width="13" height="15" viewBox="0 0 12 14" aria-hidden="true"><rect x="1" y="1" width="3.4" height="12" rx="1" fill="#D7DBE2"/><rect x="7.6" y="1" width="3.4" height="12" rx="1" fill="#D7DBE2"/></svg>
+      </button>
+    </div>
+    <div class="rec-mid">
+      <p class="live"><span class="dot" id="rec-dot" aria-hidden="true"></span><span id="rec-state">LISTENING</span></p>
+      <p class="clock" id="rec-clock" aria-label="Elapsed time">00:00</p>
+      <p class="pill">
+        <svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><path d="M6.5 1.2v10.6M3 3.8v5.4M10 3.8v5.4" fill="none" stroke="#4ADE80" stroke-width="1.8" stroke-linecap="round"/></svg>
+        Both voices clear
+      </p>
+      <p class="rec-note" id="rec-note">Nothing to read here. The note is drafted after you end the consult.</p>
+      <div class="livebox" id="livebox" style="display:none"><span id="live-final"></span><span class="interim" id="live-interim"></span></div>
+      <button class="btn night-ghost sm" id="live-toggle" onclick="toggleLive()" style="min-height:44px">Show live transcript</button>
+    </div>
+    <div class="marks">
+      <h2>MARKED THIS CONSULT</h2>
+      <div id="mark-list"></div>
+    </div>
+    <div class="rec-acts">
+      <button class="btn night-solid block" onclick="addMark()">Mark this moment</button>
+      <button class="btn night-ghost block" onclick="endRecording()">End and draft the note</button>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 7. REVIEW ========== -->
+<section class="screen" id="s-review" aria-label="Review and sign the note">
+  <header class="bar"><div class="bar-in">
+    <button class="crumb" onclick="go('s-queue')">
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M8.5 3L4.5 7l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Back to your notes
+    </button>
+    <span class="spacer"></span>
+    <span class="who" id="rev-who"></span>
+    <span class="menu-wrap">
+      <button class="avatar" onclick="toggleMenu(event,'m-review')" aria-label="AM — account menu for Dr Anjali Menon" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">AM</span></button>
+      <div class="menu" id="m-review">
+        <div class="mhead"><div class="mname">Dr Anjali Menon</div><div class="mmail">a.menon@northgateclinic.in</div></div>
+        <button onclick="startTour()">Take the tour</button>
+        <button onclick="go('s-about')">About Attend</button>
+        <button onclick="go('s-settings')">Settings and templates</button>
+        <div class="msep"></div>
+        <button class="out" onclick="go('s-signout')">Sign out</button>
+      </div>
+    </span>
+  </div></header>
+
+  <main class="wrap">
+    <div class="page-head">
+      <h1 id="rev-title">Review and sign</h1>
+      <p id="rev-sub"></p>
+      <p style="margin-top:9px"><span class="src" id="rev-src"></span></p>
+    </div>
+    <div class="review-grid">
+      <article class="note" aria-labelledby="rev-title">
+        <div class="legend">
+          <span><i style="background:#fff;border:1px solid #B9BDB8"></i>From speech</span>
+          <span><i style="background:#fff;border-bottom:2px dotted #555C64"></i>Inferred</span>
+          <span><i style="background:var(--warn-tint);border:1px solid var(--warn-line)"></i>Needs a look</span>
+          <span><i style="background:var(--risk-tint);border:1px solid var(--risk-line)"></i>Safety</span>
+        </div>
+        <div id="note-body"></div>
+        <p class="note-foot">Audio held for 30 days, then deleted. Transcript retained with the encounter.</p>
+      </article>
+
+      <aside class="rail" aria-label="Items to confirm">
+        <div class="rail-head">
+          <h2 id="rail-count">Nothing to confirm</h2>
+          <span class="tag good" id="rail-safety">Clear</span>
+        </div>
+        <div id="flag-list"></div>
+        <button class="dashed" onclick="go('s-unused')">
+          <span class="lbl">Said, not noted — <span id="unused-count">0</span> lines</span>
+          <span class="go" aria-hidden="true">Open</span>
+        </button>
+        <div class="signblock">
+          <button class="btn primary block" id="sign-btn" onclick="signNote()">Sign and send to record</button>
+          <p class="signhint ok" id="sign-hint">Ready to sign.</p>
+        </div>
+      </aside>
+    </div>
+  </main>
+</section>
+
+<!-- ========== 8. CHECK ITEM ========== -->
+<section class="screen" id="s-check" aria-label="Confirm a flagged item">
+  <header class="bar"><div class="bar-in">
+    <button class="crumb" onclick="go('s-review')">
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M8.5 3L4.5 7l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Back to the note
+    </button>
+    <span class="spacer"></span>
+    <span class="tag risk" id="check-tag">SAFETY ITEM</span>
+  </div></header>
+  <main class="wrap">
+    <div class="page-head">
+      <h1 id="check-title"></h1>
+      <p id="check-sub"></p>
+    </div>
+    <div class="check-grid">
+      <div>
+        <div class="ev">
+          <div class="ev-head" id="ev-head">
+            <h2 class="k" id="ev-time"></h2>
+            <button class="btn sm" id="play-btn" onclick="playClip()">
+              <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path d="M1 1l8 5-8 5V1z" fill="currentColor"/></svg>
+              Play 6 seconds
+            </button>
+          </div>
+          <div class="wave" id="wave" aria-hidden="true"></div>
+          <div id="no-audio"></div>
+          <h3 class="k" style="margin-bottom:9px" id="said-label">WHAT WAS SAID</h3>
+          <p class="said" id="said-text"></p>
+        </div>
+        <div class="ev" style="padding:16px 20px">
+          <h3 class="k" style="margin-bottom:7px" id="ref-title"></h3>
+          <p style="font-size:14px;line-height:1.6" id="ref-body"></p>
+        </div>
+      </div>
+      <div class="ev" style="margin-bottom:14px">
+        <fieldset style="border:none;padding:0;margin:0">
+          <legend class="k" style="margin-bottom:12px;padding:0">WHAT GOES IN THE NOTE</legend>
+          <div id="check-options"></div>
+        </fieldset>
+        <div class="field" style="margin-top:4px">
+          <label for="other-val" id="other-label"></label>
+          <input class="input" id="other-val" type="text" placeholder="Type it in your own words">
+        </div>
+        <div class="warnbox" id="audit-box">
+          <svg width="16" height="16" viewBox="0 0 16 16" style="flex-shrink:0;margin-top:1px" aria-hidden="true"><path d="M8 1.5l6.5 12h-13L8 1.5z" fill="none" stroke="#A81F15" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.2v3.4M8 11.6v.1" stroke="#A81F15" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <p>Your choice is recorded against your name and stays in the encounter's audit trail.</p>
+        </div>
+        <button class="btn primary block" id="confirm-btn" onclick="confirmCheck()">Confirm and continue</button>
+        <p class="signhint soft" id="play-hint" style="display:none">Play the clip before confirming a safety item. You turned this on in Settings.</p>
+        <button class="btn ghost block" style="margin-top:8px" onclick="go('s-review')">Leave it and go back</button>
+      </div>
+    </div>
+  </main>
+</section>
+
+<!-- ========== 9. SAID, NOT NOTED ========== -->
+<section class="screen" id="s-unused" aria-label="Lines that were said but not noted">
+  <header class="bar"><div class="bar-in">
+    <button class="crumb" onclick="go('s-review')">
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M8.5 3L4.5 7l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Back to the note
+    </button>
+    <span class="spacer"></span>
+    <span class="who" id="un-who"></span>
+  </div></header>
+  <main class="wrap">
+    <div class="page-head">
+      <h1>Said, not noted</h1>
+      <p style="max-width:680px">Things that were spoken in the room and did not reach the note. Attend says why it left each one out, so the reasoning is yours to overrule.</p>
+    </div>
+    <div id="unused-list"></div>
+    <p style="font-size:13px;color:var(--muted);margin-top:14px">Nothing is thrown away — the full transcript stays with the encounter.</p>
+    <button class="btn block" style="margin-top:16px" onclick="go('s-review')">Back to the note</button>
+  </main>
+</section>
+
+<!-- ========== 10. SIGNED ========== -->
+<section class="screen" id="s-signed" aria-label="Note signed">
+  <div class="done">
+    <div class="done-in">
+      <div class="seal" aria-hidden="true">
+        <svg width="27" height="27" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="#14532D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <h1>Note signed</h1>
+      <p id="done-msg"></p>
+      <div class="receipt">
+        <div class="rr"><span>Signed by</span><span>Dr Anjali Menon</span></div>
+        <div class="rr"><span>Patient</span><span id="r-pt"></span></div>
+        <div class="rr"><span>Items confirmed</span><span id="r-items"></span></div>
+        <div class="rr"><span>Lines recovered</span><span id="r-added"></span></div>
+        <div class="rr"><span>Audit reference</span><span id="r-ref"></span></div>
+      </div>
+      <div class="done-acts">
+        <button class="btn primary" id="next-btn" onclick="nextEncounter()">Next note</button>
+        <button class="btn" onclick="go('s-queue')">Back to your notes</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 11. SETTINGS ========== -->
+<section class="screen" id="s-settings" aria-label="Settings">
+  <header class="bar"><div class="bar-in">
+    <button class="crumb" onclick="go('s-queue')">
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M8.5 3L4.5 7l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Back to your notes
+    </button>
+    <span class="spacer"></span>
+    <span class="menu-wrap">
+      <button class="avatar" onclick="toggleMenu(event,'m-set')" aria-label="AM — account menu for Dr Anjali Menon" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">AM</span></button>
+      <div class="menu" id="m-set">
+        <div class="mhead"><div class="mname">Dr Anjali Menon</div><div class="mmail">a.menon@northgateclinic.in</div></div>
+        <button onclick="startTour()">Take the tour</button>
+        <button onclick="go('s-about')">About Attend</button>
+        <button onclick="go('s-brand')">Brand and design system</button>
+        <div class="msep"></div>
+        <button class="out" onclick="go('s-signout')">Sign out</button>
+      </div>
+    </span>
+  </div></header>
+  <main class="wrap narrow" style="max-width:740px">
+    <div class="page-head"><h1>Settings</h1><p>Dr Anjali Menon · Northgate Clinic. These two switches change how the prototype behaves — try turning them off and reviewing a note.</p></div>
+
+    <div class="set-sec">
+      <h2>Safety</h2>
+      <p class="sd">How hard Attend pushes back before a note can be signed.</p>
+      <div class="row">
+        <div><div class="rl" id="lb-block">Block signing on safety items</div><div class="rs">Medication, dose, allergy, laterality</div></div>
+        <button class="sw" role="switch" aria-checked="true" aria-labelledby="lb-block" onclick="flip(this,'blockOnSafety')"><span class="tr"><i></i></span></button>
+      </div>
+      <div class="row">
+        <div><div class="rl" id="lb-play">Require audio playback</div><div class="rs">A safety item cannot be confirmed until the clip is played</div></div>
+        <button class="sw" role="switch" aria-checked="false" aria-labelledby="lb-play" onclick="flip(this,'requirePlay')"><span class="tr"><i></i></span></button>
+      </div>
+      <div class="row">
+        <div><div class="rl" id="lb-contra">Flag internal contradictions</div><div class="rs">Where the plan disagrees with the assessment</div></div>
+        <button class="sw" role="switch" aria-checked="true" aria-labelledby="lb-contra" onclick="flip(this,'contradictions')"><span class="tr"><i></i></span></button>
+      </div>
+    </div>
+
+    <div class="set-sec">
+      <h2>Templates</h2>
+      <p class="sd">The structure Attend drafts into.</p>
+      <div class="row"><div><div class="rl">Follow-up</div><div class="rs">SOAP · no family history section</div></div><button class="btn sm" onclick="go('s-unused')">Edit</button></div>
+      <div class="row"><div><div class="rl">New patient</div><div class="rs">SOAP · with family and social history</div></div><button class="btn sm" onclick="go('s-unused')">Edit</button></div>
+      <div class="row"><div><div class="rl">Post-op review</div><div class="rs">Problem-oriented · laterality required</div></div><button class="btn sm" onclick="go('s-unused')">Edit</button></div>
+    </div>
+
+    <div class="set-sec">
+      <h2>Recording and data</h2>
+      <p class="sd">What is kept, and for how long.</p>
+      <div class="row">
+        <div><label class="rl" for="retain">Audio retention</label><div class="rs">Deleted automatically after this period</div></div>
+        <select class="input" id="retain" style="width:auto;min-width:120px;padding:11px 12px"><option>30 days</option><option>7 days</option><option>90 days</option></select>
+      </div>
+      <div class="row">
+        <div><div class="rl" id="lb-consent">Consent prompt before every consult</div><div class="rs">Cannot be turned off in this clinic</div></div>
+        <button class="sw" role="switch" aria-checked="true" aria-labelledby="lb-consent" disabled><span class="tr"><i></i></span></button>
+      </div>
+    </div>
+
+    <div class="set-sec">
+      <h2>Account</h2>
+      <div class="row">
+        <div><div class="rl">a.menon@northgateclinic.in</div><div class="rs">Signed in on this device since 08:40</div></div>
+        <button class="btn sm" onclick="go('s-signout')">Sign out</button>
+      </div>
+    </div>
+  </main>
+</section>
+
+<!-- ========== 12. ABOUT / DOCUMENTATION ========== -->
+<section class="screen" id="s-about" aria-label="About Attend">
+  <header class="bar"><div class="bar-in">
+    <button class="crumb" onclick="go('s-queue')">
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M8.5 3L4.5 7l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Back to your notes
+    </button>
+    <span class="spacer"></span>
+    <span class="who">Product documentation</span>
+  </div></header>
+  <main class="wrap narrow doc" style="max-width:740px">
+    <div class="page-head"><h1>About Attend</h1></div>
+
+    <div class="set-sec">
+      <h2>What it is</h2>
+      <p class="lead">Attend listens to a consultation, drafts the clinical note, and then makes that note fast and safe to verify before a clinician signs it.</p>
+      <p>Most ambient scribes compete on how good the first draft is. Attend competes on how cheaply the draft can be <em>checked</em>. A clinician finishing a consult has about a minute of attention left, and a wall of plausible prose invites a skim and a signature. So Attend sorts every statement by how much scrutiny it needs, and attaches the evidence to the few that could cause harm.</p>
+      <h3>What it is used for</h3>
+      <ul>
+        <li>Turning a spoken consultation into a structured clinical note without typing.</li>
+        <li>Catching the small number of statements in that note that are wrong, inferred, contradictory or unsupported.</li>
+        <li>Recovering things the patient said that never reached the note at all.</li>
+        <li>Leaving an audit trail that shows a note was verified rather than rubber-stamped.</li>
+      </ul>
+      <h3>What it deliberately does not do</h3>
+      <ul>
+        <li>No diagnosis or treatment suggestions. It documents what happened; it does not advise what should happen.</li>
+        <li>No auto-signing. Not for clean notes, not in bulk, not as a power-user setting.</li>
+        <li>No confidence percentages. Evidence replaces them — six seconds of audio beats "87% confident".</li>
+        <li>No recording without the patient knowing.</li>
+      </ul>
+    </div>
+
+    <div class="set-sec">
+      <h2>Who it is for</h2>
+      <table class="tbl">
+        <caption>Users and buyers are the same person in a small practice, and different people in a health system.</caption>
+        <thead><tr><th scope="col">Group</th><th scope="col">Role</th><th scope="col">What they need</th></tr></thead>
+        <tbody>
+          <tr><td>Outpatient physicians — GP, internal medicine, paediatrics, specialist OPD</td><td>Primary user</td><td>Finish the note before the next patient. Never sign something wrong.</td></tr>
+          <tr><td>Nurse practitioners, physician associates, residents</td><td>Primary user, higher volume</td><td>The same, plus a trail a supervisor can follow.</td></tr>
+          <tr><td>Clinic supervisors, medical directors</td><td>Oversight</td><td>Evidence that AI-drafted notes are being verified.</td></tr>
+          <tr><td>Practice managers and clinic owners</td><td>Buyer, small practice</td><td>Fewer after-hours hours, a price that works per clinician.</td></tr>
+          <tr><td>Health-system CMIO and IT</td><td>Buyer, large system</td><td>EHR write-back, audit trail, data residency, security review.</td></tr>
+        </tbody>
+      </table>
+      <p>Patients are not users. They are present in the room and affected by it, which creates a consent obligation — hence the consent screen before the microphone opens.</p>
+    </div>
+
+    <div class="set-sec">
+      <h2>Where it is used</h2>
+      <p>The moment of use is the ninety seconds between one patient leaving and the next arriving, plus a catch-up block at the end of a session. The phone sits face-down on the desk during the consult; the review happens on a desktop or tablet straight after, or on a phone between rooms.</p>
+      <ul>
+        <li><strong>Outpatient clinics and private practice</strong> — the best fit. Short, structured consults and a one-person buying decision.</li>
+        <li><strong>Specialist OPD in hospitals</strong> — high volume, templated notes, pressure on turnaround.</li>
+        <li><strong>Teleconsultation</strong> — the audio is already clean, which removes the hardest technical problem.</li>
+        <li><strong>Post-operative review</strong> — shorter notes, but laterality and medication errors carry more consequence.</li>
+      </ul>
+      <p>Poor fit: emergency departments and inpatient ward rounds, where the conversation is spread across many people and hours and the note is not the output of one encounter.</p>
+    </div>
+
+    <div class="set-sec">
+      <h2>Three ways in, one way through</h2>
+      <p>A consultation reaches Attend by one of three routes. The triage is identical in all three — <strong>the verification layer is the product, not the microphone.</strong></p>
+      <ul>
+        <li><strong>Record now</strong> — ambient capture in the room. Full evidence: every flag can play back the moment it came from.</li>
+        <li><strong>Upload a recording</strong> — from a dictaphone, a phone, or a teleconsult export. Clinicians already record this way, and the audio is often cleaner than a room mic.</li>
+        <li><strong>Type or paste notes</strong> — rough notes written by the clinician. Attend still structures them and still catches contradictions and unsupported values.</li>
+      </ul>
+      <h3>What changes with typed notes</h3>
+      <p>With no audio there is nothing to play back, so Attend <strong>cannot raise a misheard flag</strong> — and it says so on the note rather than quietly checking one fewer thing. A tool that silently drops a safety check when its evidence disappears is worse than one that admits the gap.</p>
+      <p>This is the same principle as refusing to guess a dose: where the evidence does not exist, the interface shows its absence instead of filling it in.</p>
+    </div>
+
+    <div class="set-sec">
+      <h2>The flow, step by step</h2>
+      <ol class="steps">
+        <li><span class="n" aria-hidden="true">1</span><span class="sb"><b>Sign in and verify</b>Email and password, then a six-digit code. Clinical records need a second factor.</span></li>
+        <li><span class="n" aria-hidden="true">2</span><span class="sb"><b>First-run setup</b>Specialty, clinic and default note template. This decides the shape Attend drafts into.</span></li>
+        <li><span class="n" aria-hidden="true">3</span><span class="sb"><b>Your notes</b>The dashboard. Grouped by what each note needs from you, not by the clock.</span></li>
+        <li><span class="n" aria-hidden="true">4</span><span class="sb"><b>Consent</b>Read to the patient, confirmed by the clinician. The microphone will not open until this is ticked.</span></li>
+        <li><span class="n" aria-hidden="true">5</span><span class="sb"><b>Choose how to capture</b>Record now, upload a recording, or type notes. The choice decides what evidence Attend can show later.</span></li>
+        <li><span class="n" aria-hidden="true">6</span><span class="sb"><b>In consult</b>A deliberately empty screen. Attention belongs to the patient. A live transcript exists but is hidden by default — the screen should not compete with the patient.</span></li>
+        <li><span class="n" aria-hidden="true">7</span><span class="sb"><b>Review and sign</b>The heart of the product. The note on one side, the items needing confirmation on the other.</span></li>
+        <li><span class="n" aria-hidden="true">8</span><span class="sb"><b>Confirm an item</b>Six seconds of audio, the transcript around it, and the candidate readings. Safety values are never guessed.</span></li>
+        <li><span class="n" aria-hidden="true">9</span><span class="sb"><b>Said, not noted</b>Lines the model dropped, each with the reason it was dropped, so omissions are recoverable.</span></li>
+        <li><span class="n" aria-hidden="true">10</span><span class="sb"><b>Sign</b>The only way a note leaves Attend. Blocked while a safety item is open, unless you override it.</span></li>
+        <li><span class="n" aria-hidden="true">11</span><span class="sb"><b>Audit entry</b>Who signed, what was confirmed, what was recovered. This is what separates a verified note from a rubber-stamped one.</span></li>
+        <li><span class="n" aria-hidden="true">12</span><span class="sb"><b>Sign out</b>Unsigned notes are kept and waiting on the next sign-in.</span></li>
+      </ol>
+    </div>
+
+    <div class="set-sec">
+      <h2>The four tiers of attention</h2>
+      <p>Every statement in a draft sits in exactly one tier, and the tier decides how loudly it is drawn.</p>
+      <table class="tbl">
+        <thead><tr><th scope="col">Tier</th><th scope="col">How it looks</th><th scope="col">What it means</th></tr></thead>
+        <tbody>
+          <tr><td>From speech</td><td>Plain prose</td><td>Traceable to a line in the transcript. Most of a note is this.</td></tr>
+          <tr><td>Inferred</td><td>Dotted underline</td><td>Normalised beyond the words spoken. Readable without stopping.</td></tr>
+          <tr><td>Needs a look</td><td>Amber chip</td><td>Low confidence, an unsupported value, or a contradiction.</td></tr>
+          <tr><td>Safety</td><td>Red chip</td><td>Medication, dose, allergy, laterality. Blocks signing.</td></tr>
+        </tbody>
+      </table>
+      <p>Amber and red appear nowhere else in the interface. The scarcity is what makes them mean something.</p>
+      <h3>Four classes of failure, four different remedies</h3>
+      <ul>
+        <li><strong>Misheard</strong> — acoustic ambiguity. Shows the audio, the candidates, and leaves the field empty until a person picks.</li>
+        <li><strong>Inferred</strong> — over-normalisation. Shows the patient's actual words beside the model's phrasing.</li>
+        <li><strong>Inconsistent</strong> — the note contradicts itself. Shows both statements and asks which to keep.</li>
+        <li><strong>Unsupported value</strong> — a number with no clear origin. Offers to label it reported rather than measured.</li>
+      </ul>
+    </div>
+
+    <div class="set-sec">
+      <h2>Accessibility</h2>
+      <p>Clinical software is used under time pressure, on bad screens, in bright rooms, by people who may be tired or visually impaired. The accessibility work here is not a compliance pass — it is what makes the triage legible at a glance.</p>
+      <ul>
+        <li>No state is carried by colour alone. Every flagged item has an icon, a word, and a position in a named group.</li>
+        <li>Text meets WCAG AA contrast, including the small grey labels.</li>
+        <li>Every control is a real button, link or input, reachable and operable by keyboard, with a visible focus ring.</li>
+        <li>Touch targets are at least 44 pixels.</li>
+        <li>Counts and filter changes are announced to screen readers through a live region.</li>
+        <li>Motion is removed for anyone who asks for reduced motion.</li>
+      </ul>
+    </div>
+  </main>
+</section>
+
+<!-- ========== 13. SIGN OUT ========== -->
+<section class="screen" id="s-signout" aria-label="Signed out">
+  <div class="done">
+    <div class="done-in">
+      <div style="display:flex;justify-content:center;margin-bottom:22px">
+        <span class="logo lg">
+          <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 0H23A9 9 0 0 1 32 9V29A3 3 0 0 1 29 32H9A9 9 0 0 1 0 23V9A9 9 0 0 1 9 0Z" fill="#14171A"/><path d="M8.6 16.9L13.3 21.6L23.6 10.4" fill="none" stroke="#FFFFFF" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="wd">Attend</span>
+        </span>
+      </div>
+      <h1>Signed out</h1>
+      <p id="out-msg"></p>
+      <div class="done-acts"><button class="btn primary" onclick="resetAll()">Sign back in</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 14. BRAND ========== -->
+<section class="screen" id="s-brand" aria-label="Brand and design system">
+  <header class="bar"><div class="bar-in">
+    <button class="crumb" onclick="go('s-queue')">
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M8.5 3L4.5 7l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Back to your notes
+    </button>
+    <span class="spacer"></span>
+    <span class="who">Brand and design system</span>
+  </div></header>
+  <main class="wrap narrow doc" style="max-width:740px">
+    <div class="page-head">
+      <h1>Attend — the mark</h1>
+      <p>A verification tick in a tile whose lower-right corner is cut tighter than the other three, the way a page corner is. The product is a mark of approval on a document, and the logo is only those two ideas.</p>
+    </div>
+    <div class="set-sec" style="display:flex;flex-direction:column;align-items:center;gap:18px;padding:32px">
+      <span class="logo lg">
+        <svg width="46" height="46" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 0H23A9 9 0 0 1 32 9V29A3 3 0 0 1 29 32H9A9 9 0 0 1 0 23V9A9 9 0 0 1 9 0Z" fill="#14171A"/><path d="M8.6 16.9L13.3 21.6L23.6 10.4" fill="none" stroke="#FFFFFF" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="wd" style="font-size:30px">Attend</span>
+      </span>
+      <div style="display:flex;align-items:flex-end;gap:18px">
+        <svg width="48" height="48" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 0H23A9 9 0 0 1 32 9V29A3 3 0 0 1 29 32H9A9 9 0 0 1 0 23V9A9 9 0 0 1 9 0Z" fill="#14171A"/><path d="M8.6 16.9L13.3 21.6L23.6 10.4" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 0H23A9 9 0 0 1 32 9V29A3 3 0 0 1 29 32H9A9 9 0 0 1 0 23V9A9 9 0 0 1 9 0Z" fill="#14171A"/><path d="M8.6 16.9L13.3 21.6L23.6 10.4" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 0H23A9 9 0 0 1 32 9V29A3 3 0 0 1 29 32H9A9 9 0 0 1 0 23V9A9 9 0 0 1 9 0Z" fill="#14171A"/><path d="M8.6 16.9L13.3 21.6L23.6 10.4" fill="none" stroke="#FFFFFF" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin:0">48 / 32 / 20 px — the tick thickens as the tile shrinks</p>
+    </div>
+    <div class="set-sec">
+      <h2>Colour</h2>
+      <p class="sd">Amber and red appear nowhere else. The scarcity is what makes them mean something.</p>
+      <div style="display:flex;gap:14px;flex-wrap:wrap">
+        <span style="text-align:center;font-size:11px;color:var(--muted)"><span style="display:block;width:50px;height:50px;border-radius:8px;background:#14171A;margin-bottom:6px"></span>Ink</span>
+        <span style="text-align:center;font-size:11px;color:var(--muted)"><span style="display:block;width:50px;height:50px;border-radius:8px;background:#555C64;margin-bottom:6px"></span>Muted</span>
+        <span style="text-align:center;font-size:11px;color:var(--muted)"><span style="display:block;width:50px;height:50px;border-radius:8px;background:#F4F4F2;border:1px solid #E3E4E1;margin-bottom:6px"></span>Ground</span>
+        <span style="text-align:center;font-size:11px;color:var(--muted)"><span style="display:block;width:50px;height:50px;border-radius:8px;background:#1E47C7;margin-bottom:6px"></span>Action</span>
+        <span style="text-align:center;font-size:11px;color:var(--muted)"><span style="display:block;width:50px;height:50px;border-radius:8px;background:#8A3D08;margin-bottom:6px"></span>Attention</span>
+        <span style="text-align:center;font-size:11px;color:var(--muted)"><span style="display:block;width:50px;height:50px;border-radius:8px;background:#A81F15;margin-bottom:6px"></span>Safety</span>
+        <span style="text-align:center;font-size:11px;color:var(--muted)"><span style="display:block;width:50px;height:50px;border-radius:8px;background:#14532D;margin-bottom:6px"></span>Resolved</span>
+      </div>
+    </div>
+  </main>
+</section>
+
+<!-- product tour -->
+<div class="tour-mask" id="tour-mask" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+  <div class="tour-hole" id="tour-hole"></div>
+  <div class="tour-pop" id="tour-pop">
+    <h3 id="tour-title"></h3>
+    <p id="tour-text"></p>
+    <div class="tour-foot">
+      <div class="tour-dots" id="tour-dots"></div>
+      <div class="tour-acts">
+        <button class="tour-skip" onclick="endTour()">Skip</button>
+        <button class="tour-next" id="tour-next" onclick="tourNext()">Next</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<button class="map-btn" onclick="toggleMap(event)" aria-haspopup="true" aria-expanded="false" aria-label="Jump to a screen">
+  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 3h10M2 7h10M2 11h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+  <span class="mlbl">Screens</span>
+</button>
+<nav class="map" id="map" aria-label="Prototype screens"><div class="mt">THE FLOW</div><div id="map-list"></div></nav>
+
+<script>
+"use strict";
+
+var SET = { blockOnSafety:true, requirePlay:false, contradictions:true };
+
+function f(o){ o.resolved=false; o.applied=null; return o; }
+
+var ENC = {
+  rhea:{ id:'rhea', name:'Rhea Shah', meta:'34 F · MRN 4471', time:'11:20', type:'Follow-up', mins:11, signed:false,
+    note:{
+      s:'Dry cough for three days, worse at night. Low-grade fever at home, maximum {{f:temp}}, no rigors. Mild sore throat. No breathlessness or chest pain. {{f:smoker}} No recent travel.',
+      o:'Afebrile on examination. Chest clear to auscultation bilaterally. Throat mildly erythematous. No cervical lymphadenopathy.',
+      a:'<span class="inferred">Likely viral upper respiratory tract infection.</span> Low suspicion of bacterial pneumonia.',
+      p:['Symptomatic management, fluids and rest.','{{f:dose}}','Review in 5 days if no improvement, sooner if breathless.','Red-flag advice given to the patient.'] },
+    flags:[
+      f({id:'dose',safety:true,render:'chip',kind:'MISHEARD · MEDICATION',
+        chip:'Azithromycin <b>?</b> mg once daily, 3 days', tail:'confirm',
+        text:'Heard <strong>&ldquo;five hundred&rdquo;</strong> at low confidence. 250 mg is the other candidate.', cta:'Hear it and confirm',
+        title:'Confirm the azithromycin dose', sub:'The audio does not separate two readings. Nothing has been written to the note.',
+        time:'THE AUDIO · 08:41 to 08:47',
+        said:'<span class="sp">DR</span>… so I’ll start you on azithromycin, <span class="gap">???</span> milligrams, once a day for three days, and if you’re not any better by Friday I want to see you again …',
+        refTitle:'FORMULARY REFERENCE', refBody:'Both 250 mg and 500 mg are stocked strengths for this medication, so neither reading can be ruled out on the audio alone.',
+        otherLabel:'Neither — type the dose',
+        options:[{v:'500',label:'500 mg',why:'matches your usual 3-day course',applied:'Azithromycin 500 mg once daily, 3 days'},
+                 {v:'250',label:'250 mg',why:'',applied:'Azithromycin 250 mg once daily, 3 days'}] }),
+      f({id:'contra',safety:false,render:'none',kind:'INCONSISTENT',
+        text:'An antibiotic is in the plan, but the assessment says viral.', cta:'Look at both',
+        title:'The plan disagrees with the assessment', sub:'Attend does not know which one you meant. Both statements are shown as written.',
+        time:'THE AUDIO · 08:12 to 08:49',
+        said:'<span class="sp">ASSESSMENT</span>Likely viral upper respiratory tract infection. &nbsp; <span class="sp">PLAN</span>Azithromycin once daily, 3 days.',
+        refTitle:'WHY THIS FIRED', refBody:'An antimicrobial in the plan with a viral assessment and no stated reason is a pattern Attend flags. It is often intentional.',
+        otherLabel:'Add a reason for the antibiotic',
+        options:[{v:'keep',label:'Intended — keep both',why:'secondary bacterial cover',applied:''},
+                 {v:'drop',label:'Remove the antibiotic',why:'',applied:''}] }),
+      f({id:'smoker',safety:false,render:'inferred',kind:'INFERRED',
+        chip:'Non-smoker.',
+        text:'Wrote <strong>&ldquo;non-smoker&rdquo;</strong>. She said she quit two years ago.', cta:'Compare the wording',
+        title:'Check the smoking history', sub:'Attend normalised what was said. Her words and its phrasing are side by side.',
+        time:'THE AUDIO · 03:27 to 03:33',
+        said:'<span class="sp">PATIENT</span>&ldquo;I used to, yeah, but I gave up — two years back now.&rdquo;',
+        refTitle:'WHAT ATTEND WROTE', refBody:'“Non-smoker.” This loses the ex-smoker status, which changes risk scoring in several specialties.',
+        otherLabel:'Write it yourself',
+        options:[{v:'ex',label:'Ex-smoker, quit 2 years ago',why:'her words',applied:'Ex-smoker, quit two years ago.'},
+                 {v:'keep',label:'Keep “non-smoker”',why:'',applied:'Non-smoker.'}] }),
+      f({id:'temp',safety:false,render:'chip',kind:'UNSUPPORTED VALUE',
+        chip:'38.2 °C', tail:'value',
+        text:'<strong>38.2 °C</strong> was reported by the patient, not measured here.', cta:'Label the source',
+        title:'Where did 38.2 °C come from?', sub:'No measurement was taken in the room. The number came from the patient.',
+        time:'THE AUDIO · 01:58 to 02:04',
+        said:'<span class="sp">PATIENT</span>&ldquo;It got up to thirty-eight point two last night, on the thermometer at home.&rdquo;',
+        refTitle:'WHY THIS MATTERS', refBody:'A home reading and a clinic reading carry different weight. Unlabelled, it reads as observed on examination.',
+        otherLabel:'Type a measured value instead',
+        options:[{v:'rep',label:'Reported — 38.2 °C at home',why:'what was said',applied:'38.2 °C, reported at home'},
+                 {v:'del',label:'Leave it out',why:'',applied:'no fever recorded'}] })],
+    unused:[
+      {id:'codeine',hot:true,t:'02:38',who:'PATIENT',q:'“I’ve been taking my sister’s cough syrup, the one with codeine in it.”',
+       why:'two people spoke at once here and confidence fell below the threshold for a medication claim.',
+       acts:['Add to Subjective','Add to Medications'],added:false},
+      {id:'tb',hot:false,t:'05:10',who:'PATIENT',q:'“My mum had TB when I was small — I don’t know if that matters.”',
+       why:'it reads as family history, and your follow-up template has no family history section.',
+       acts:['Add a Family history section','Add to Subjective'],added:false},
+      {id:'sleep',hot:false,t:'08:02',who:'PATIENT',q:'“Work has been really stressful. I’m barely sleeping.”',
+       why:'it was classified as conversational and not tied to the presenting complaint.',
+       acts:['Add to Subjective'],added:false}] },
+
+  priya:{ id:'priya', name:'Priya Nair', meta:'58 F · MRN 2290', time:'09:50', type:'Post-op review', mins:18, signed:false,
+    note:{
+      s:'Day 12 after knee arthroscopy. Pain settling, now 3 out of 10. Walking short distances without the frame. No fever, no calf pain.',
+      o:'Wound on the {{f:side}} clean and dry, no discharge. Range of movement improving. {{f:swell}}',
+      a:'<span class="inferred">Satisfactory post-operative recovery.</span>',
+      p:['Continue physiotherapy twice weekly.','Simple analgesia as needed.','Review in 4 weeks.'] },
+    flags:[
+      f({id:'side',safety:true,render:'chip',kind:'LATERALITY',
+        chip:'<b>?</b> knee', tail:'which side',
+        text:'The operated side was never said aloud in this consult.', cta:'Settle the side',
+        title:'Which knee?', sub:'Laterality was not spoken during the consultation. Attend will not take it from the referral on its own.',
+        time:'THE AUDIO · whole consult',
+        said:'<span class="sp">DR</span>&ldquo;… and how has the knee been since the operation?&rdquo; &nbsp; <span class="sp">PATIENT</span>&ldquo;Much better, much less swollen than it was.&rdquo;',
+        refTitle:'FROM THE RECORD', refBody:'The operation note on file records a left knee arthroscopy on 29 November. Attend shows this but will not write it into the note without you.',
+        otherLabel:'Something else',
+        options:[{v:'l',label:'Left knee',why:'matches the operation note',applied:'left knee'},
+                 {v:'r',label:'Right knee',why:'',applied:'right knee'}] }),
+      f({id:'swell',safety:false,render:'inferred',kind:'INCONSISTENT',
+        chip:'No swelling noted.',
+        text:'The note says no swelling. You dictated &ldquo;still a bit puffy&rdquo;.', cta:'Compare the wording',
+        title:'Swelling — which description stands?', sub:'The dictated phrase and the drafted line do not agree.',
+        time:'THE AUDIO · 04:16 to 04:21',
+        said:'<span class="sp">DR</span>&ldquo;It’s still a bit puffy around the joint line, but much better than last time.&rdquo;',
+        refTitle:'WHAT ATTEND WROTE', refBody:'“No swelling noted.” Attend normalised a qualified observation into an absolute one.',
+        otherLabel:'Write it yourself',
+        options:[{v:'mild',label:'Mild residual swelling',why:'your words',applied:'Mild residual swelling at the joint line, improving.'},
+                 {v:'none',label:'Keep “no swelling”',why:'',applied:'No swelling noted.'}] })],
+    unused:[
+      {id:'stairs',hot:true,t:'06:44',who:'PATIENT',q:'“I had a bit of a stumble on the stairs on Saturday.”',
+       why:'a fall after joint surgery matters, but it was said while you were typing and confidence was low.',
+       acts:['Add to Subjective'],added:false},
+      {id:'lift',hot:false,t:'11:02',who:'PATIENT',q:'“My daughter is coming to stay for a fortnight to help.”',
+       why:'classified as social context, and your post-op template has no social section.',
+       acts:['Add to Subjective'],added:false}] },
+
+  dan:{ id:'dan', name:'Daniel Okoro', meta:'41 M · MRN 7733', time:'11:05', type:'New patient', mins:24, signed:false,
+    note:{
+      s:'New registration. Intermittent frontal headaches for two months, worse in the afternoon. Takes {{f:meds}} most days. {{f:family}}',
+      o:'Blood pressure 138 over 86. Fundi normal. No focal neurology.',
+      a:'<span class="inferred">Likely tension-type headache. Hypertension to be confirmed on repeat readings.</span>',
+      p:['Headache diary for four weeks.','Repeat blood pressure in two weeks.','Advised on analgesic overuse.'] },
+    flags:[
+      f({id:'meds',safety:false,render:'chip',kind:'UNSUPPORTED VALUE',
+        chip:'ibuprofen', tail:'how much?',
+        text:'The drug was clear. The dose and frequency were not said.', cta:'Fill the gap',
+        title:'How much ibuprofen, and how often?', sub:'Analgesic overuse is in your plan, so the quantity matters.',
+        time:'THE AUDIO · 05:51 to 05:58',
+        said:'<span class="sp">PATIENT</span>&ldquo;I just take ibuprofen, whatever is in the cupboard, most days really.&rdquo;',
+        refTitle:'WHY THIS MATTERS', refBody:'“Most days” with no dose cannot support an overuse assessment. Attend will not estimate it.',
+        otherLabel:'Type what he told you',
+        options:[{v:'ask',label:'Not established — flag to ask',why:'honest gap',applied:'ibuprofen, dose and frequency not established'},
+                 {v:'400',label:'400 mg most days',why:'',applied:'ibuprofen 400 mg most days'}] }),
+      f({id:'family',safety:false,render:'inferred',kind:'INFERRED',
+        chip:'No family history of note.',
+        text:'Wrote <strong>&ldquo;no family history of note&rdquo;</strong>. He mentioned his father’s stroke.', cta:'Compare the wording',
+        title:'Family history', sub:'A stroke in a first-degree relative was said aloud and did not reach the note.',
+        time:'THE AUDIO · 09:30 to 09:37',
+        said:'<span class="sp">PATIENT</span>&ldquo;My dad had a stroke at sixty, but he smoked like a chimney.&rdquo;',
+        refTitle:'WHAT ATTEND WROTE', refBody:'“No family history of note.” This is a new-patient registration, where family history drives later risk scoring.',
+        otherLabel:'Write it yourself',
+        options:[{v:'stroke',label:'Father, stroke at 60',why:'his words',applied:'Father had a stroke at 60.'},
+                 {v:'none',label:'Keep “no family history”',why:'',applied:'No family history of note.'}] })],
+    unused:[
+      {id:'shift',hot:false,t:'14:20',who:'PATIENT',q:'“I moved onto nights about three months ago.”',
+       why:'classified as occupational context, with no link made to the headache timeline.',
+       acts:['Add to Subjective'],added:false}] },
+
+  meera:{ id:'meera', name:'Meera Iyer', meta:'29 F · MRN 5512', time:'10:40', type:'Follow-up', mins:9, signed:false,
+    note:{
+      s:'Eczema on both hands improving with the emollient. No new flares in three weeks. Sleeping well.',
+      o:'Mild dryness over the knuckles. No fissuring, no secondary infection.',
+      a:'Eczema well controlled on current treatment.',
+      p:['Continue emollient twice daily.','Return if flares recur.'] },
+    flags:[],
+    unused:[{id:'gloves',hot:false,t:'03:12',who:'PATIENT',q:'“The gloves at work still set it off a bit.”',
+      why:'classified as conversational; no occupational trigger section in this template.',
+      acts:['Add to Subjective'],added:false}] },
+
+  tom:{ id:'tom', name:'Tom Brennan', meta:'63 M · MRN 1184', time:'10:15', type:'Follow-up', mins:7, signed:false,
+    note:{
+      s:'Blood pressure check. Taking medication as prescribed with no side effects. Walking 30 minutes most days.',
+      o:'Blood pressure 128 over 78, repeated at 126 over 80. Pulse regular.',
+      a:'Blood pressure at target.',
+      p:['No change to medication.','Routine review in six months.'] },
+    flags:[], unused:[] },
+
+  sam:{ id:'sam', name:'Sam Whitfield', meta:'35 M · MRN 9061', time:'09:20', type:'Follow-up', mins:12, signed:false,
+    note:{
+      s:'Follow-up after an ankle sprain six weeks ago. Pain resolved. Back to running short distances.',
+      o:'Full range of movement. No swelling. Weight-bearing normally.',
+      a:'Ankle sprain resolved.',
+      p:['Discharge from follow-up.','Advised on a gradual return to full training.'] },
+    flags:[],
+    unused:[{id:'ankle2',hot:false,t:'07:40',who:'PATIENT',q:'“It still clicks a bit going downstairs.”',
+      why:'classified as a minor residual symptom with no change to the plan.',
+      acts:['Add to Subjective'],added:false}] }
+};
+
+var ORDER = ['rhea','priya','dan','meera','tom','sam'];
+ORDER.forEach(function(k){ ENC[k].source='live'; ENC[k].audioURL=null; ENC[k].typed=''; });
+var SIGNED_EARLIER = 14;
+
+var MAP = [['s-signin','Sign in'],['s-verify','Verify code'],['s-setup','First-run setup'],
+  ['s-queue','Your notes (dashboard)'],['s-consent','Consent'],['s-capture','Choose capture'],['s-record','In consult'],
+  ['s-review','Review and sign'],['s-check','Confirm an item'],['s-unused','Said, not noted'],
+  ['s-signed','Signed'],['s-settings','Settings'],['s-about','About Attend'],['s-brand','Brand'],['s-signout','Sign out']];
+
+var current='s-signin', cur=null, openFlag=null, timer=null, secs=0, paused=false, marks=[], filter='all', played=false;
+var capMode='live', upFile=null, upURL=null, typedText='', recog=null, liveOn=false, liveFinal='', mediaRec=null, mediaStream=null;
+
+/* ---------- helpers ---------- */
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function applies(e,x){
+  if(x.id==='contra' && !SET.contradictions) return false;
+  if(e.source==='text' && x.kind.indexOf('MISHEARD')===0) return false;
+  return true;
+}
+function openFlags(e){ return e.flags.filter(function(x){ return !x.resolved && applies(e,x); }); }
+function openSafety(e){ return openFlags(e).filter(function(x){ return x.safety; }); }
+function unsigned(){ return ORDER.map(function(k){ return ENC[k]; }).filter(function(e){ return !e.signed; }); }
+function say(msg){ document.getElementById('announce').textContent = msg; }
+
+function level(e){
+  if (e.signed) return 'done';
+  if (openSafety(e).length) return 'risk';
+  if (openFlags(e).length) return 'warn';
+  return 'good';
+}
+
+/* ---------- navigation ---------- */
+function go(id){
+  var c=document.getElementById(current); if(c) c.classList.remove('is-on');
+  var n=document.getElementById(id); if(!n) return;
+  n.classList.add('is-on'); current=id; window.scrollTo(0,0); closeAllMenus(); renderMap();
+  try{ if(player){ player.pause(); player=null; } if('speechSynthesis' in window) window.speechSynthesis.cancel(); }catch(e){}
+  if(id!=='s-record') stopCapture();
+  if(id==='s-record' && !timer) tick();
+  if(id!=='s-record' && timer){ clearInterval(timer); timer=null; }
+  if(id==='s-queue') renderQueue();
+  var h=n.querySelector('h1'); if(h) say(h.textContent);
+}
+
+function closeAllMenus(){
+  var ms=document.querySelectorAll('.menu');
+  for(var i=0;i<ms.length;i++) ms[i].classList.remove('is-on');
+  var as=document.querySelectorAll('.avatar,.map-btn');
+  for(var j=0;j<as.length;j++) as[j].setAttribute('aria-expanded','false');
+  document.getElementById('map').classList.remove('is-on');
+}
+function toggleMenu(e,id){
+  e.stopPropagation();
+  var m=document.getElementById(id), was=m.classList.contains('is-on');
+  closeAllMenus();
+  if(!was){ m.classList.add('is-on'); e.currentTarget.setAttribute('aria-expanded','true'); }
+}
+function toggleMap(e){
+  e.stopPropagation();
+  var m=document.getElementById('map'), was=m.classList.contains('is-on');
+  closeAllMenus();
+  if(!was){ m.classList.add('is-on'); e.currentTarget.setAttribute('aria-expanded','true'); renderMap(); }
+}
+document.addEventListener('click',closeAllMenus);
+document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeAllMenus(); });
+
+function pickOne(el){
+  var sibs=el.parentNode.querySelectorAll('.chip');
+  for(var i=0;i<sibs.length;i++) sibs[i].setAttribute('aria-pressed','false');
+  el.setAttribute('aria-pressed','true');
+}
+function flip(btn,key){
+  var on=btn.getAttribute('aria-checked')!=='true';
+  btn.setAttribute('aria-checked',on?'true':'false');
+  SET[key]=on;
+  say((btn.textContent||key)+' '+(on?'on':'off'));
+  if(cur) renderReview();
+}
+
+/* ---------- dashboard ---------- */
+function setFilter(k,btn){
+  // a second click on an active tile clears the filter
+  if(filter===k && k!=='all') k='all';
+  filter=k;
+  document.querySelectorAll('#s-queue .tile').forEach(function(t){ t.setAttribute('aria-pressed','false'); });
+  document.getElementById('reset-filter').setAttribute('aria-pressed', k==='all'?'true':'false');
+  if(k!=='all'){
+    var map={blocked:0,confirm:1,clear:2,signed:3};
+    var tiles=document.querySelectorAll('#s-queue .tile');
+    if(tiles[map[k]]) tiles[map[k]].setAttribute('aria-pressed','true');
+  }
+  renderQueue(true);
+}
+
+function bucket(e){
+  if(e.signed) return 'signed';
+  if(openSafety(e).length) return 'blocked';
+  if(openFlags(e).length) return 'confirm';
+  return 'clear';
+}
+
+var GROUPS=[
+  {key:'blocked', icon:'risk', title:'Blocked by a safety item',
+   sub:'Cannot be signed until you settle them.'},
+  {key:'confirm', icon:'warn', title:'Has items to confirm',
+   sub:'You can sign anyway — the choice is logged.'},
+  {key:'clear', icon:'good', title:'Nothing flagged',
+   sub:'Read each one, then sign.'},
+  {key:'signed', icon:'flat', title:'Signed today',
+   sub:'In the record with an audit entry.'}
+];
+
+var ICONS={
+  risk:'<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6l6.4 11.8H1.6L8 1.6z" fill="none" stroke="#A81F15" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 6.3v3.3M8 11.5v.1" stroke="#A81F15" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  warn:'<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="#8A3D08" stroke-width="1.6"/><path d="M8 4.6v4M8 10.8v.1" stroke="#8A3D08" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  good:'<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.4l3.3 3.3L13 5" fill="none" stroke="#14532D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  flat:'<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="#555C64" stroke-width="1.6"/><path d="M5.2 8.2l2 2L11 6.2" fill="none" stroke="#555C64" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+
+function rowTags(e){
+  if(e.signed) return '<span class="tag flat">'+ICONS.flat+' Signed</span>';
+  var s=openSafety(e).length, o=openFlags(e).length-s, out='';
+  if(s) out+='<span class="tag risk">'+ICONS.risk+' '+s+' safety item'+(s>1?'s':'')+'</span>';
+  if(o) out+='<span class="tag warn">'+ICONS.warn+' '+o+' to confirm</span>';
+  if(!s && !o) out+='<span class="tag good">'+ICONS.good+' Nothing flagged</span>';
+  return out;
+}
+function rowSuffix(e){
+  if(e.signed) return 'Already signed. Open to read it.';
+  if(openSafety(e).length) return 'The safety item is blocking the signature. Open to review and sign.';
+  return 'Open to review and sign.';
+}
+
+function renderQueue(announce){
+  var all=ORDER.map(function(k){ return ENC[k]; });
+  var counts={all:all.length,blocked:0,confirm:0,clear:0,signed:0};
+  all.forEach(function(e){ counts[bucket(e)]++; });
+  ['all','blocked','confirm','clear','signed'].forEach(function(k){
+    var el=document.getElementById('ct-'+k); if(el) el.textContent=counts[k];
+  });
+
+  // dim tiles that have nothing in them
+  [['blocked',0],['confirm',1],['clear',2],['signed',3]].forEach(function(pair){
+    var t=document.querySelectorAll('#s-queue .tile')[pair[1]];
+    if(t) t.classList.toggle('is-empty', counts[pair[0]]===0);
+  });
+
+  var waiting=counts.blocked+counts.confirm+counts.clear;
+  var stand = waiting
+    ? 'Thursday, 11 December. <strong>'+waiting+'</strong> '+(waiting===1?'note':'notes')+' still to sign'
+      + (counts.blocked? ' — start with the '+counts.blocked+' blocked by a safety item.' : '.')
+    : 'Thursday, 11 December. Every note is signed — nothing is waiting for you.';
+  document.getElementById('stand-text').innerHTML=stand;
+
+  var signedToday=SIGNED_EARLIER+counts.signed, total=SIGNED_EARLIER+all.length;
+  var pct=Math.round(signedToday/total*100);
+  document.getElementById('meter-fill').style.width=pct+'%';
+  document.getElementById('meter-cap').textContent=signedToday+' of '+total+' signed today · '+pct+'%';
+
+  var host=document.getElementById('groups'), html='', shown=0;
+  GROUPS.forEach(function(g){
+    if(filter!=='all' && filter!==g.key) return;
+    var list=all.filter(function(e){ return bucket(e)===g.key; });
+    if(!list.length && filter==='all') return;
+    shown+=list.length;
+    html+='<section class="group" aria-labelledby="g-'+g.key+'">'
+      + '<div class="group-head"><span class="group-icon '+g.icon+'" aria-hidden="true">'+ICONS[g.icon]+'</span>'
+      + '<div><h2 id="g-'+g.key+'">'+g.title+' <span style="font-weight:400;color:var(--muted)">('+list.length+')</span></h2>'
+      + '<p class="gsub">'+g.sub+'</p></div></div>';
+    if(!list.length){ html+='<p class="empty">Nothing here right now.</p></section>'; return; }
+    html+='<div class="q-list">'+list.map(function(e){
+      return '<button class="q-row lv-'+level(e)+'" onclick="openEncounter(\''+e.id+'\')">'
+        + '<span><span class="q-top"><span class="q-name">'+e.name+'</span>'
+        + '<span class="q-meta">'+e.time+' · '+e.type+' · '+e.mins+' min</span></span></span>'
+        + '<span class="q-bot">'+rowTags(e)+'<span class="q-go" aria-hidden="true">'+(e.signed?'Read':'Review')+' &rarr;</span></span>'
+        + '<span class="sr">. '+esc(rowSuffix(e))+'</span>'
+        + '</button>';
+    }).join('')+'</div></section>';
+  });
+  host.innerHTML=html;
+  if(announce) say('Showing '+shown+' of '+all.length+' notes.');
+}
+
+function startNewConsult(){
+  var e=unsigned()[0]||ENC.rhea; cur=e;
+  document.getElementById('consent-name').textContent=e.name+' · '+e.meta;
+  document.getElementById('consent-meta').textContent=e.type+' consultation · Room 3';
+  var c=document.getElementById('consent-ok'); c.checked=false;
+  document.getElementById('start-rec').disabled=true;
+  document.getElementById('cap-who').textContent=e.name+' \u00b7 '+e.type;
+  resetCapture();
+  go('s-consent');
+}
+
+/* patient declined recording -> go straight to typed notes */
+function writeMyself(){
+  resetCapture();
+  go('s-capture');
+  var tiles=document.querySelectorAll('#s-capture .cap-opt');
+  if(tiles[2]) pickCapture('text',tiles[2]);
+  setTimeout(function(){ var ta=document.getElementById('ta'); if(ta) ta.focus(); },60);
+  say('Patient declined recording. Type the note instead.');
+}
+
+/* ---------- capture choice ---------- */
+function resetCapture(){
+  capMode='live'; upFile=null; typedText='';
+  if(upURL){ URL.revokeObjectURL(upURL); upURL=null; }
+  var opts=document.querySelectorAll('#s-capture .cap-opt');
+  for(var i=0;i<opts.length;i++) opts[i].setAttribute('aria-pressed', i===0?'true':'false');
+  showPane('live');
+  document.getElementById('file-chip').innerHTML='';
+  document.getElementById('up-go').disabled=true;
+  var ta=document.getElementById('ta'); if(ta){ ta.value=''; }
+  document.getElementById('tx-go').disabled=true;
+}
+function showPane(m){
+  ['live','upload','text'].forEach(function(k){
+    document.getElementById('pane-'+k).style.display = (k===m)?'block':'none';
+  });
+}
+function pickCapture(m,btn){
+  capMode=m;
+  var sibs=btn.parentNode.querySelectorAll('.cap-opt');
+  for(var i=0;i<sibs.length;i++) sibs[i].setAttribute('aria-pressed','false');
+  btn.setAttribute('aria-pressed','true');
+  showPane(m);
+  say(m==='live'?'Record now selected':m==='upload'?'Upload a recording selected':'Type or paste notes selected');
+}
+
+/* ---------- upload ---------- */
+function fmtBytes(n){ return n<1048576 ? Math.round(n/1024)+' KB' : (n/1048576).toFixed(1)+' MB'; }
+function handleFile(input){ if(input.files && input.files[0]) acceptFile(input.files[0]); }
+function acceptFile(file){
+  upFile=file;
+  if(upURL) URL.revokeObjectURL(upURL);
+  upURL=URL.createObjectURL(file);
+  document.getElementById('file-chip').innerHTML =
+      '<div class="filechip"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">'
+    + '<path d="M10 13V4m0 0L7 7m3-3 3 3" stroke="#14532D" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'
+    + '<path d="M3.5 13v2A1.5 1.5 0 0 0 5 16.5h10a1.5 1.5 0 0 0 1.5-1.5v-2" stroke="#14532D" stroke-width="1.6" stroke-linecap="round"/></svg>'
+    + '<span class="fn">'+esc(file.name)+'</span><span class="fs">'+fmtBytes(file.size)+'</span></div>'
+    + '<audio controls src="'+upURL+'" style="width:100%;margin-top:12px"></audio>';
+  document.getElementById('up-go').disabled=false;
+  say('File ready: '+file.name);
+}
+(function(){
+  var d=document.getElementById('drop'); if(!d) return;
+  ['dragenter','dragover'].forEach(function(ev){ d.addEventListener(ev,function(e){
+    e.preventDefault(); d.classList.add('over'); }); });
+  ['dragleave','drop'].forEach(function(ev){ d.addEventListener(ev,function(e){
+    e.preventDefault(); d.classList.remove('over'); }); });
+  d.addEventListener('drop',function(e){
+    if(e.dataTransfer.files && e.dataTransfer.files[0]) acceptFile(e.dataTransfer.files[0]); });
+})();
+
+/* ---------- drafting from any source ---------- */
+function draftFrom(source){
+  cur.source=source;
+  if(source==='text'){ typedText=document.getElementById('ta').value.trim(); cur.typed=typedText; }
+  if(source==='upload'){ cur.audioURL=upURL; cur.audioName=upFile?upFile.name:''; }
+  openEncounter(cur.id);
+}
+
+/* ---------- recording ---------- */
+function startRecording(){
+  secs=0; marks=[]; paused=false; liveFinal=''; renderMarks();
+  document.getElementById('rec-name').textContent=cur.name;
+  document.getElementById('rec-meta').textContent=cur.type+' · Room 3';
+  document.getElementById('rec-clock').textContent='00:00';
+  document.getElementById('live-final').textContent='';
+  document.getElementById('live-interim').textContent='';
+  cur.source='live'; cur.audioURL=null; cur.audioName='';
+  go('s-record');
+  askForMic();
+}
+function askForMic(){
+  var note=document.getElementById('mic-note');
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ setPill('Microphone not available in this browser','warn'); return; }
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    mediaStream=stream;
+    try{
+      mediaRec=new MediaRecorder(stream); var chunks=[];
+      mediaRec.ondataavailable=function(e){ if(e.data.size) chunks.push(e.data); };
+      mediaRec.onstop=function(){
+        if(chunks.length){
+          var blob=new Blob(chunks,{type:chunks[0].type||'audio/webm'});
+          if(cur){ cur.audioURL=URL.createObjectURL(blob); cur.audioName='this consultation'; }
+        }
+      };
+      mediaRec.start();
+    }catch(err){}
+    setPill('Both voices clear','ok');
+    startLiveTranscript();
+  }).catch(function(){
+    setPill('No microphone — the prototype keeps running','warn');
+  });
+}
+function setPill(text,kind){
+  var pill=document.querySelector('#s-record .pill');
+  if(!pill) return;
+  var col = kind==='ok' ? '#4ADE80' : '#F0B429';
+  pill.innerHTML='<svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><path d="M6.5 1.2v10.6M3 3.8v5.4M10 3.8v5.4" fill="none" stroke="'+col+'" stroke-width="1.8" stroke-linecap="round"/></svg> '+text;
+}
+function startLiveTranscript(){
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR) return;
+  try{
+    recog=new SR(); recog.continuous=true; recog.interimResults=true; recog.lang='en-GB';
+    recog.onresult=function(e){
+      var interim='';
+      for(var i=e.resultIndex;i<e.results.length;i++){
+        if(e.results[i].isFinal) liveFinal += e.results[i][0].transcript+' ';
+        else interim += e.results[i][0].transcript;
+      }
+      document.getElementById('live-final').textContent=liveFinal;
+      document.getElementById('live-interim').textContent=interim;
+      var lb=document.getElementById('livebox'); lb.scrollTop=lb.scrollHeight;
+    };
+    recog.onerror=function(){};
+    recog.start();
+  }catch(err){}
+}
+function toggleLive(){
+  liveOn=!liveOn;
+  document.getElementById('livebox').style.display=liveOn?'block':'none';
+  document.getElementById('rec-note').style.display=liveOn?'none':'block';
+  var b=document.getElementById('live-toggle');
+  b.textContent=liveOn?'Hide live transcript':'Show live transcript';
+  say(liveOn?'Live transcript shown':'Live transcript hidden');
+}
+function stopCapture(){
+  try{ if(recog){ recog.stop(); recog=null; } }catch(e){}
+  try{ if(mediaRec && mediaRec.state!=='inactive') mediaRec.stop(); }catch(e){}
+  try{ if(mediaStream){ mediaStream.getTracks().forEach(function(t){ t.stop(); }); mediaStream=null; } }catch(e){}
+}
+function tick(){ timer=setInterval(function(){ if(!paused){ secs++;
+  document.getElementById('rec-clock').textContent=
+    String(Math.floor(secs/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0'); } },1000); }
+function togglePause(){
+  paused=!paused;
+  document.getElementById('rec-state').textContent=paused?'PAUSED':'LISTENING';
+  document.getElementById('rec-dot').style.background=paused?'#9BA3AE':'#4ADE80';
+  var b=document.getElementById('pause-btn');
+  b.setAttribute('aria-label',paused?'Resume recording':'Pause recording');
+  say(paused?'Recording paused':'Recording resumed');
+}
+function addMark(){
+  marks.unshift({t:String(Math.floor(secs/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0')});
+  renderMarks(); say('Moment marked');
+}
+function renderMarks(){
+  var h=document.getElementById('mark-list');
+  h.innerHTML = marks.length
+    ? marks.map(function(m){ return '<div class="mark"><b>'+m.t+'</b><span>Marked for review</span></div>'; }).join('')
+    : '<div class="mark"><span style="color:var(--night-muted)">Nothing marked yet</span></div>';
+}
+function endRecording(){ if(timer){ clearInterval(timer); timer=null; } stopCapture();
+  if(liveFinal.trim()) cur.liveTranscript=liveFinal.trim();
+  openEncounter(cur.id); }
+
+/* ---------- review ---------- */
+function openEncounter(id){ cur=ENC[id]; renderReview(); go('s-review'); }
+
+function chipFor(fl){
+  if(fl.render==='none') return '';
+  if(cur && !applies(cur,fl)) return '<span>'+(fl.applied||fl.chip)+'</span>';
+  var done=fl.resolved;
+  if(fl.render==='inferred'){
+    var txt = done ? (fl.applied||fl.chip) : fl.chip;
+    return done ? '<span>'+txt+'</span>'
+      : '<button class="mk inf" onclick="openCheck(\''+fl.id+'\')">'
+        + '<span class="sr">Inferred, needs a look. </span>'+txt+'<span class="sr">. Open to check it.</span></button>';
+  }
+  var label = done ? (fl.applied||fl.chip) : fl.chip;
+  if(done) return '<span class="mk done">'+label+'<em>confirmed</em></span>';
+  return '<button class="mk '+(fl.safety?'risk':'warn')+'" onclick="openCheck(\''+fl.id+'\')">'
+    + '<span class="sr">'+(fl.safety?'Safety item':'Needs a look')+', '+esc(fl.kind.toLowerCase())+'. </span>'
+    + label+'<em>'+(fl.tail||'check')+'</em><span class="sr">. Open to confirm it.</span></button>';
+}
+
+function fill(str){
+  return str.replace(/\{\{f:([a-z]+)\}\}/g,function(_,id){
+    var fl=cur.flags.filter(function(x){return x.id===id;})[0];
+    return fl?chipFor(fl):'';
+  });
+}
+
+function renderReview(){
+  if(!cur) return;
+  document.getElementById('rev-who').textContent=cur.name+' · '+cur.meta;
+  document.getElementById('rev-title').textContent = cur.signed ? 'Signed note — '+cur.name : 'Review and sign — '+cur.name;
+  var op=openFlags(cur).length;
+  document.getElementById('rev-sub').textContent = cur.signed
+    ? 'This note is in the patient record. It is shown read-only.'
+    : (op? 'Draft ready. '+op+' item'+(op>1?'s':'')+' need'+(op>1?'':'s')+' your eyes — everything else is plain text.'
+         : 'Draft ready. Attend flagged nothing. Read it through, then sign.');
+
+  var n=cur.note;
+  document.getElementById('note-body').innerHTML =
+      '<div class="sec"><h3>SUBJECTIVE</h3><p>'+fill(n.s)+'</p></div>'
+    + '<div class="sec"><h3>OBJECTIVE</h3><p>'+fill(n.o)+'</p></div>'
+    + '<div class="sec"><h3>ASSESSMENT</h3><p>'+fill(n.a)+'</p></div>'
+    + '<div class="sec"><h3>PLAN</h3><ul>'+n.p.map(function(li){ return '<li>'+fill(li)+'</li>'; }).join('')+'</ul></div>'
+    + addedBlock();
+
+  var srcEl=document.getElementById('rev-src');
+  var srcMap={live:'Drafted from a live recording',upload:'Drafted from an uploaded recording',text:'Drafted from your typed notes'};
+  srcEl.textContent=srcMap[cur.source||'live'];
+
+  var host=document.getElementById('flag-list');
+  var live=cur.flags.filter(function(x){ return applies(cur,x); });
+  var skipped=cur.flags.filter(function(x){ return !applies(cur,x) && x.kind.indexOf('MISHEARD')===0; });
+  host.innerHTML = live.length ? live.map(function(fl){
+    if(fl.resolved) return '<div class="flag gone"><p class="fk">'+ICONS.good+' RESOLVED · '+fl.kind.split(' · ')[0]+'</p>'
+      + '<p style="margin-bottom:0">Confirmed by you and recorded in the audit trail.</p></div>';
+    return '<div class="flag'+(fl.safety?' risk':'')+'">'
+      + '<p class="fk">'+(fl.safety?ICONS.risk:ICONS.warn)+' '+fl.kind+'</p><p>'+fl.text+'</p>'
+      + '<button class="btn sm'+(fl.safety?' danger':'')+'" onclick="openCheck(\''+fl.id+'\')">'+fl.cta+'</button></div>';
+  }).join('') : '<p class="empty" style="padding:16px">Attend flagged nothing in this note.</p>';
+  if(skipped.length) host.innerHTML += '<div class="flag" style="background:var(--ground)">'
+    + '<p class="fk" style="color:var(--muted)">NOT CHECKED</p>'
+    + '<p style="margin-bottom:0">There is no audio for a typed note, so Attend cannot tell you what it misheard. '
+    + skipped.length+' check of that kind was skipped rather than guessed.</p></div>';
+
+  var left=openFlags(cur).length, sLeft=openSafety(cur).length;
+  document.getElementById('rail-count').textContent = left? (left+' to confirm') : 'Nothing to confirm';
+  var st=document.getElementById('rail-safety');
+  if(sLeft){ st.className='tag risk'; st.innerHTML=ICONS.risk+' '+sLeft+' safety'; }
+  else { st.className='tag good'; st.innerHTML=ICONS.good+' Clear'; }
+
+  document.getElementById('unused-count').textContent=cur.unused.filter(function(u){return !u.added;}).length;
+
+  var btn=document.getElementById('sign-btn'), hint=document.getElementById('sign-hint');
+  if(cur.signed){ btn.disabled=true; btn.textContent='Already signed'; hint.className='signhint soft'; hint.textContent='Signed and sent to the record.'; }
+  else if(sLeft && SET.blockOnSafety){
+    btn.disabled=true; btn.textContent='Sign and send to record';
+    hint.className='signhint block';
+    hint.textContent='Blocked: '+sLeft+' safety item'+(sLeft>1?'s':'')+' still open. Turn off blocking in Settings to override.';
+  } else if(sLeft){
+    btn.disabled=false; btn.textContent='Sign with a safety item open';
+    hint.className='signhint block'; hint.textContent='Blocking is off. Signing now records that you overrode '+sLeft+' safety item'+(sLeft>1?'s':'')+'.';
+  } else if(left){
+    btn.disabled=false; btn.textContent='Sign and send to record';
+    hint.className='signhint soft'; hint.textContent=left+' non-safety item'+(left>1?'s':'')+' still open. You can sign anyway.';
+  } else {
+    btn.disabled=false; btn.textContent='Sign and send to record';
+    hint.className='signhint ok'; hint.textContent='Everything confirmed. Ready to sign.';
+  }
+  renderUnused();
+}
+
+function addedBlock(){
+  var a=cur.unused.filter(function(u){ return u.added; });
+  if(!a.length) return '';
+  return '<div class="sec"><h3>ADDED BACK BY YOU</h3><ul>'+a.map(function(u){ return '<li>'+u.q+'</li>'; }).join('')+'</ul></div>';
+}
+
+function signNote(){
+  if(openSafety(cur).length && SET.blockOnSafety) return;
+  cur.signed=true;
+  var done=cur.flags.filter(function(x){ return x.resolved; }).length;
+  document.getElementById('r-pt').textContent=cur.name;
+  document.getElementById('r-items').textContent=done+' of '+cur.flags.length;
+  document.getElementById('r-added').textContent=cur.unused.filter(function(u){return u.added;}).length+' of '+cur.unused.length;
+  document.getElementById('r-ref').textContent='ATT-'+cur.meta.split('MRN ')[1]+'-1211';
+  var rest=unsigned().length;
+  document.getElementById('done-msg').textContent = rest
+    ? 'It is in '+cur.name+'’s record. '+rest+' note'+(rest>1?'s':'')+' still waiting.'
+    : 'It is in '+cur.name+'’s record. That was the last one — nothing is waiting.';
+  document.getElementById('next-btn').textContent = rest? 'Next note' : 'Back to your notes';
+  renderQueue(); go('s-signed');
+}
+function nextEncounter(){ var n=unsigned()[0]; if(n) openEncounter(n.id); else go('s-queue'); }
+
+/* ---------- check ---------- */
+function openCheck(id){
+  openFlag=cur.flags.filter(function(x){ return x.id===id; })[0];
+  if(!openFlag) return;
+  played=false;
+  document.getElementById('check-title').textContent=openFlag.title;
+  document.getElementById('check-sub').textContent=openFlag.sub;
+  document.getElementById('ev-time').textContent=openFlag.time;
+  document.getElementById('said-text').innerHTML=openFlag.said;
+  document.getElementById('ref-title').textContent=openFlag.refTitle;
+  document.getElementById('ref-body').textContent=openFlag.refBody;
+  document.getElementById('other-label').textContent=openFlag.otherLabel;
+  document.getElementById('other-val').value='';
+  var tag=document.getElementById('check-tag');
+  tag.className=openFlag.safety?'tag risk':'tag warn';
+  tag.innerHTML=(openFlag.safety?ICONS.risk+' SAFETY ITEM':ICONS.warn+' NEEDS A LOOK');
+  document.getElementById('audit-box').style.display=openFlag.safety?'flex':'none';
+  document.getElementById('check-options').innerHTML=openFlag.options.map(function(o,i){
+    return '<label class="pick"><input type="radio" name="pickone"'+(i===0?' checked':'')+' value="'+o.v+'">'
+      +'<span class="big">'+o.label+'</span>'+(o.why?'<span class="why">'+o.why+'</span>':'')+'</label>';
+  }).join('');
+  renderEvidence(); updateConfirmGate(); go('s-check');
+}
+function updateConfirmGate(){
+  var gate = SET.requirePlay && openFlag && openFlag.safety && !played;
+  document.getElementById('confirm-btn').disabled=gate;
+  document.getElementById('play-hint').style.display=gate?'block':'none';
+}
+function plainSaid(html){
+  var d=document.createElement('div'); d.innerHTML=html;
+  var sp=d.querySelectorAll('.sp'); for(var i=0;i<sp.length;i++) sp[i].remove();
+  return (d.textContent||'').replace(/\s+/g,' ').trim();
+}
+function renderEvidence(){
+  var head=document.getElementById('ev-head'), wave=document.getElementById('wave'),
+      none=document.getElementById('no-audio'), lab=document.getElementById('said-label'),
+      said=document.getElementById('said-text');
+  if(cur.source==='text'){
+    head.style.display='none'; wave.style.display='none';
+    none.innerHTML='<div class="nobox"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;margin-top:1px" aria-hidden="true"><circle cx="8" cy="8" r="6.4" stroke="#555C64" stroke-width="1.5"/><path d="M8 4.6v4M8 10.8v.1" stroke="#555C64" stroke-width="1.7" stroke-linecap="round"/></svg><p>This note was typed, so there is no audio to play. The evidence is the passage you wrote.</p></div>';
+    lab.textContent='WHAT YOU WROTE';
+    said.innerHTML='<span class="quoted">'+esc(cur.typed||'(no text)')+'</span>';
+    return;
+  }
+  head.style.display='flex'; wave.style.display='flex'; none.innerHTML='';
+  lab.textContent='WHAT WAS SAID';
+  said.innerHTML=openFlag.said;
+  buildWave(openFlag.safety);
+  var pb=document.getElementById('play-btn');
+  pb.innerHTML='<svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path d="M1 1l8 5-8 5V1z" fill="currentColor"/></svg> '
+    + (cur.audioURL ? 'Play the recording' : 'Play 6 seconds');
+}
+function buildWave(hot){
+  var hs=[14,26,19,33,22,40,17,29,36,21,12,27,38,44,31,46,24,35,20,31,15,28,23,37,18,26,13,30,21,16,34,25], out='';
+  for(var i=0;i<hs.length;i++) out+='<i class="'+(hot&&i>=12&&i<18?'hot':'')+'" style="height:'+hs[i]+'px"></i>';
+  document.getElementById('wave').innerHTML=out;
+}
+var player=null;
+function resetPlayBtn(){
+  var b=document.getElementById('play-btn');
+  b.innerHTML='<svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path d="M1 1l8 5-8 5V1z" fill="currentColor"/></svg> '
+    + (cur && cur.audioURL ? 'Play the recording' : 'Play 6 seconds');
+}
+function playClip(){
+  var b=document.getElementById('play-btn');
+  played=true; updateConfirmGate();
+  b.textContent='Playing…'; say('Playing the audio');
+
+  if(cur && cur.audioURL){
+    try{
+      if(player){ player.pause(); player=null; }
+      player=new Audio(cur.audioURL);
+      player.onended=resetPlayBtn; player.onerror=function(){ speakLine(); };
+      player.play().catch(function(){ speakLine(); });
+      return;
+    }catch(e){}
+  }
+  speakLine();
+}
+function speakLine(){
+  var text=plainSaid(openFlag.said);
+  if(!('speechSynthesis' in window) || !text){
+    setTimeout(resetPlayBtn,1200); return;
+  }
+  try{
+    window.speechSynthesis.cancel();
+    var u=new SpeechSynthesisUtterance(text);
+    var who=(openFlag.said.match(/class="sp">([A-Z]+)</)||[])[1]||'DR';
+    u.rate=0.98; u.pitch = who==='PATIENT' ? 1.12 : 0.92; u.lang='en-GB';
+    var vs=window.speechSynthesis.getVoices().filter(function(v){ return /en[-_]/i.test(v.lang); });
+    if(vs.length) u.voice = who==='PATIENT' ? vs[vs.length-1] : vs[0];
+    u.onend=resetPlayBtn; u.onerror=resetPlayBtn;
+    window.speechSynthesis.speak(u);
+  }catch(e){ setTimeout(resetPlayBtn,1200); }
+}
+function confirmCheck(){
+  if(!openFlag) return;
+  var sel=document.querySelector('input[name="pickone"]:checked');
+  var typed=document.getElementById('other-val').value.trim();
+  var chosen=openFlag.options.filter(function(o){ return sel && o.v===sel.value; })[0]||openFlag.options[0];
+  openFlag.applied = typed ? typed : chosen.applied;
+  openFlag.resolved=true;
+  say(openFlag.title+' confirmed.');
+  renderReview(); renderQueue();
+  var next=openFlags(cur)[0];
+  if(next) openCheck(next.id); else go('s-review');
+}
+
+/* ---------- unused ---------- */
+function renderUnused(){
+  if(!cur) return;
+  document.getElementById('un-who').textContent=cur.name+' · '+cur.time;
+  var host=document.getElementById('unused-list');
+  if(!cur.unused.length){ host.innerHTML='<p class="empty">Everything said in this consult reached the note.</p>'; return; }
+  host.innerHTML=cur.unused.map(function(u){
+    if(u.added) return '<div class="ul-card" style="border-color:var(--good-line);background:var(--good-tint)">'
+      +'<div class="ul-meta"><span class="t">'+u.t+'</span><span class="tag good">'+ICONS.good+' Added to the note</span></div>'
+      +'<p class="ul-q" style="margin-bottom:0">'+u.q+'</p></div>';
+    return '<div class="ul-card'+(u.hot?' hot':'')+'">'
+      +'<div class="ul-meta"><span class="t">'+u.t+'</span><span class="s">'+u.who+'</span>'
+      +(u.hot?'<span class="tag warn">'+ICONS.warn+' Worth a look</span>':'')+'</div>'
+      +'<p class="ul-q">'+u.q+'</p><p class="ul-why"><b>Left out because</b> '+u.why+'</p>'
+      +'<div class="ul-acts">'+u.acts.map(function(a,i){
+         return '<button class="btn sm'+(i===0?' primary':'')+'" onclick="addBack(\''+u.id+'\')">'+a+'</button>'; }).join('')
+      +'<button class="btn sm ghost" onclick="dismissLine(this)">Leave out</button></div></div>';
+  }).join('');
+}
+function addBack(id){
+  var u=cur.unused.filter(function(x){ return x.id===id; })[0];
+  if(u) u.added=true; say('Line added to the note.'); renderReview();
+}
+function dismissLine(btn){
+  var card=btn.closest('.ul-card'); card.style.background='#FAFAF9'; card.style.borderColor='#EAEBE8';
+  btn.closest('.ul-acts').innerHTML='<span style="font-size:13px;color:var(--muted)">Left out of the note.</span>';
+  say('Line left out.');
+}
+
+/* ---------- misc ---------- */
+function renderMap(){
+  document.getElementById('map-list').innerHTML=MAP.map(function(m,i){
+    return '<button onclick="go(\''+m[0]+'\')"'+(current===m[0]?' aria-current="true"':'')+'>'
+      +'<span class="n" aria-hidden="true">'+(i+1)+'</span><span>'+m[1]+'</span></button>';
+  }).join('');
+}
+function resetAll(){
+  ORDER.forEach(function(k){
+    var e=ENC[k]; e.signed=false;
+    e.flags.forEach(function(x){ x.resolved=false; x.applied=null; });
+    e.unused.forEach(function(u){ u.added=false; });
+    e.source='live'; e.typed=''; 
+    if(e.audioURL){ try{ URL.revokeObjectURL(e.audioURL); }catch(err){} e.audioURL=null; }
+  });
+  stopCapture(); resetCapture();
+  cur=null; marks=[]; secs=0; paused=false; filter='all';
+  var f0=document.querySelectorAll('.filters .chip');
+  renderQueue(); go('s-signin');
+}
+
+/* code input auto-advance */
+(function(){
+  var row=document.getElementById('code-row');
+  if(!row) return;
+  var ins=row.querySelectorAll('input');
+  for(var i=0;i<ins.length;i++){ (function(i){
+    ins[i].addEventListener('input',function(){ if(this.value && i<ins.length-1) ins[i+1].focus(); });
+    ins[i].addEventListener('keydown',function(e){ if(e.key==='Backspace' && !this.value && i>0) ins[i-1].focus(); });
+  })(i); }
+})();
+
+document.getElementById('s-signout').addEventListener('transitionend',function(){});
+function updateSignout(){
+  var n=unsigned().length;
+  document.getElementById('out-msg').textContent = n
+    ? 'You have '+n+' unsigned note'+(n>1?'s':'')+'. They are saved and will be waiting when you sign back in.'
+    : 'Every note is signed. Nothing is waiting.';
+}
+var _go=go, seenQueue=false;
+go=function(id){
+  if(id==='s-signout') updateSignout();
+  if(id!=='s-queue' && tourOn) endTour();
+  _go(id);
+  if(id==='s-queue' && !seenQueue){ seenQueue=true; maybeAutoTour(); }
+};
+
+/* ---------- product tour ---------- */
+var TOUR=[
+  {sel:'#new-consult-btn', title:'Start a consultation', pos:'below',
+   text:'Begin here. You can record live, upload a recording, or type notes — all three run through the same review.'},
+  {sel:'#s-queue .tiles', title:'Grouped by what needs you', pos:'below',
+   text:'Notes are sorted by what they need, not by the clock. Red is a safety item blocking a signature. Tap a tile to filter.'},
+  {sel:'#s-queue .q-row', title:'Open a note to review', pos:'below',
+   text:'Each note shows at a glance what is outstanding. Open one and Attend walks you through only the parts worth checking.'},
+  {sel:'.map-btn', title:'Jump anywhere', pos:'above',
+   text:'New to this? Use Screens to hop to any part of the flow. Replay this tour any time from the account menu.'}
+];
+var tourIdx=0, tourOn=false;
+function startTour(){
+  if(current!=='s-queue'){ go('s-queue'); }
+  tourIdx=0; tourOn=true;
+  document.getElementById('tour-mask').classList.add('is-on');
+  document.getElementById('tour-dots').innerHTML=TOUR.map(function(_,i){ return '<i class="'+(i===0?'on':'')+'"></i>'; }).join('');
+  closeAllMenus();
+  showTourStep();
+  window.addEventListener('resize', positionTour);
+}
+function showTourStep(){
+  var step=TOUR[tourIdx];
+  var el=document.querySelector(step.sel);
+  if(!el){ tourNext(); return; }
+  el.scrollIntoView({block:'center', behavior:'smooth'});
+  document.getElementById('tour-title').textContent=step.title;
+  document.getElementById('tour-text').textContent=step.text;
+  document.getElementById('tour-next').textContent = tourIdx===TOUR.length-1 ? 'Done' : 'Next';
+  var dots=document.querySelectorAll('#tour-dots i');
+  for(var i=0;i<dots.length;i++) dots[i].className = i===tourIdx?'on':'';
+  setTimeout(positionTour, 260);
+}
+function positionTour(){
+  if(!tourOn) return;
+  var step=TOUR[tourIdx], el=document.querySelector(step.sel);
+  if(!el) return;
+  var r=el.getBoundingClientRect(), pad=8;
+  var hole=document.getElementById('tour-hole');
+  hole.style.left=(r.left-pad)+'px'; hole.style.top=(r.top-pad)+'px';
+  hole.style.width=(r.width+pad*2)+'px'; hole.style.height=(r.height+pad*2)+'px';
+  var pop=document.getElementById('tour-pop');
+  var pw=pop.offsetWidth, ph=pop.offsetHeight, vw=window.innerWidth, vh=window.innerHeight;
+  var top, left=Math.min(Math.max(12, r.left), vw-pw-12);
+  if(step.pos==='above' || r.bottom+ph+20>vh){ top=r.top-ph-14; } else { top=r.bottom+14; }
+  if(top<12) top=12; if(top+ph>vh-12) top=vh-ph-12;
+  // keep the popup clear of a bottom-right target
+  if(left+pw>r.left-12 && top<r.bottom && top+ph>r.top && r.left>vw/2) left=Math.max(12, r.left-pw-14);
+  pop.style.top=top+'px'; pop.style.left=left+'px';
+}
+function tourNext(){
+  if(tourIdx>=TOUR.length-1){ endTour(true); return; }
+  tourIdx++; showTourStep();
+}
+function endTour(done){
+  tourOn=false;
+  document.getElementById('tour-mask').classList.remove('is-on');
+  window.removeEventListener('resize', positionTour);
+  try{ localStorage.setItem('attend_tour_seen','1'); }catch(e){}
+  say(done?'Tour finished':'Tour skipped');
+}
+document.addEventListener('keydown', function(e){ if(e.key==='Escape' && tourOn) endTour(); });
+
+function maybeAutoTour(){
+  if(tourOn) return;
+  var seen=false;
+  try{ seen=!!localStorage.getItem('attend_tour_seen'); }catch(e){}
+  if(!seen) setTimeout(function(){ if(current==='s-queue' && !tourOn) startTour(); }, 500);
+}
+
+renderQueue(); renderMap();
+</script>
+</body>
+</html>

@@ -4,7 +4,7 @@
 
 Attend listens to a consultation, drafts the clinical note, and then makes that note fast and safe to *verify* before a clinician signs it.
 
-🔗 **[Open the live prototype →](https://workwithriny.github.io/attend-clinical-notes/)**
+🔗 **[Open the live prototype →](https://nimble-conkies-c06ebd.netlify.app)**  ·  best viewed in Chrome or Edge (the microphone and live transcript use the Web Speech API)
 
 ![The Attend dashboard, with notes grouped by what each one needs from the clinician](docs/screenshots/01-dashboard.png)
 
